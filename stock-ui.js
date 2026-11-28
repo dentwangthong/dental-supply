@@ -233,7 +233,7 @@
     var el = $('stkBanner');
     if (!el || !S.openReq) return;
     var n = S.openReq.filter(function (r) { return r.shouldCut; }).length;
-    if (n > 0) el.innerHTML = '<div class="mb-3 p-3 rounded-lg bg-yellow-50 border border-yellow-200 text-sm text-yellow-800 flex flex-wrap items-center justify-between gap-2"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>มีใบเบิกที่จัดของแล้วแต่ยังไม่ตัดสต็อก ' + n + ' รายการ</span><button type="button" onclick="STK.go(\'disp\')" class="' + BTN + 'bg-yellow-500 text-white hover:bg-yellow-600">ไปตัดสต็อก</button></div>';
+    if (n > 0) el.innerHTML = '<div class="mb-3 p-3 rounded-lg bg-yellow-50 border border-yellow-200 text-sm text-yellow-800 flex flex-wrap items-center justify-between gap-2"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>มีใบเบิกที่จัดของแล้วแต่ยังไม่ตัดสต็อก ' + n + ' รายการ</span><button type="button" onclick="if(typeof loadAdminData===\'function\')loadAdminData(\'req\');else STK.go(\'disp\')" class="' + BTN + 'bg-yellow-500 text-white hover:bg-yellow-600">ไปที่เมนูจ่ายของ (เบิก)</button></div>';
   }
   STK.showExpiry = function () {
     var rows = S.board.expLots;
@@ -970,7 +970,12 @@
         '<td class="p-2">' + (h.reversed ? '<span class="text-xs">ยกเลิกแล้ว</span>' : '<button type="button" onclick="STK.reverse(\'' + esc(h.batch) + '\')" class="text-xs text-red-600 underline">ยกเลิก (คืนยอด)</button>') + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="p-3 text-center text-gray-400">ยังไม่มีประวัติการจ่าย</td></tr>';
 
-    body('<div class="max-w-4xl"><h3 class="text-lg font-medium mb-3"><i class="fa-solid fa-truck-ramp-box text-amber-500 mr-2"></i>จ่ายวัสดุออกจากคลัง</h3>' +
+    body('<div class="max-w-4xl">' +
+      '<div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 flex flex-wrap items-center justify-between gap-2">' +
+        '<div><i class="fa-solid fa-circle-info mr-1.5 text-emerald-600"></i><b>สำหรับใบเบิกของ รพ.สต.:</b> แนะนำให้กดปุ่ม <b>"จ่ายของ / .xls"</b> ที่หน้าเมนูจ่ายของ (เบิก) เพื่อปรับยอดจ่ายจริง ตัดสต็อก และโหลดไฟล์ .xls ไปตัดยอดในชมพูนุทในขั้นตอนเดียว</div>' +
+        '<button type="button" onclick="if(typeof loadAdminData===\'function\')loadAdminData(\'req\')" class="' + BTN + 'bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-medium">ไปเมนูจ่ายของ (เบิก)</button>' +
+      '</div>' +
+      '<h3 class="text-lg font-medium mb-3"><i class="fa-solid fa-truck-ramp-box text-amber-500 mr-2"></i>จ่ายวัสดุออกจากคลัง (จ่ายภายใน รพ. / ประวัติการจ่าย)</h3>' +
       '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">' +
       '<div><label class="text-xs text-gray-500">ใบเบิกที่รอตัดสต็อก (★ = จัดของแล้ว)</label><select id="dReq" onchange="STK.dispReq()" class="' + INPUT + '">' + reqOpts + '</select></div>' +
       '<div><label class="text-xs text-gray-500">หน่วยบริการที่รับ</label><select id="dUnit" class="' + INPUT + '">' + unitOpts + '</select></div></div>' +
@@ -2357,42 +2362,51 @@
   };
 
   // ---------- ฐานข้อมูลวัสดุ ----------
+  var DENTAL_CATS = ['งานอุดฟัน', 'งานรักษารากฟัน', 'ยาชา & ศัลยกรรม', 'ขูดหินปูน & ป้องกัน', 'พิมพ์ปาก & ฟันเทียม', 'หัวกรอ & หัวขัด', 'งานจัดฟัน', 'เครื่องมือ & ปลอดเชื้อ'];
   async function renderDb() {
     S.db = await call('stockGetDb');
     if (!S.db) return;
     var modes = [['all', 'ทั้งหมด'], ['nop151', 'ไม่มี P151'], ['nomin', 'ยังไม่ตั้ง min']];
-    body('<div class="flex flex-wrap gap-2 mb-3"><input id="dq" placeholder="ค้นหา ชื่อ / รหัส" value="' + esc(S.df.q) + '" oninput="STK.filterDb()" class="' + INPUT + ' md:w-72">' +
+    var catOpts = '<option value="">ทุกหมวดหมู่</option>' + DENTAL_CATS.map(function (c) {
+      return '<option value="' + esc(c) + '"' + ((S.df.cat || '') === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+    }).join('');
+    body('<div class="flex flex-wrap gap-2 mb-3"><input id="dq" placeholder="ค้นหา ชื่อ / รหัส" value="' + esc(S.df.q) + '" oninput="STK.filterDb()" class="' + INPUT + ' md:w-64">' +
+      '<select id="dcat" onchange="STK.filterDb()" class="border rounded-lg px-3 py-1.5 text-sm">' + catOpts + '</select>' +
       '<select id="dm" onchange="STK.filterDb()" class="border rounded-lg px-3 py-1.5 text-sm">' + modes.map(function (m) { return '<option value="' + m[0] + '"' + (S.df.mode === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>' +
       '<button type="button" onclick="STK.dbEdit(0)" class="' + BTN + 'bg-blue-500 text-white hover:bg-blue-600"><i class="fa-solid fa-plus mr-1"></i>เพิ่มวัสดุ</button>' +
       '<button type="button" onclick="STK.fillDefaults()" class="' + BTN + 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200">เติม rate/month และ min ที่ว่างอัตโนมัติ</button></div>' +
-      '<div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead class="bg-gray-100"><tr>' + ['รหัส', 'CPN', 'P151', 'รายการ', 'หน่วย', 'ขนาดบรรจุ', 'rate/เดือน', 'min', ''].map(function (h) { return '<th class="' + TH + '">' + h + '</th>'; }).join('') + '</tr></thead><tbody id="dbody"></tbody></table></div><p id="dcount" class="text-xs text-gray-400 mt-2"></p>');
+      '<div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead class="bg-gray-100"><tr>' + ['รหัส', 'CPN', 'P151', 'รายการ', 'หมวดหมู่', 'หน่วย', 'ขนาดบรรจุ', 'rate/เดือน', 'min', ''].map(function (h) { return '<th class="' + TH + '">' + h + '</th>'; }).join('') + '</tr></thead><tbody id="dbody"></tbody></table></div><p id="dcount" class="text-xs text-gray-400 mt-2"></p>');
     drawDb();
   }
-  STK.filterDb = function () { S.df.q = $('dq').value; S.df.mode = $('dm').value; drawDb(); };
+  STK.filterDb = function () { S.df.q = $('dq').value; S.df.mode = $('dm').value; S.df.cat = $('dcat') ? $('dcat').value : ''; drawDb(); };
   function drawDb() {
     var q = S.df.q.trim().toLowerCase();
+    var cf = S.df.cat || '';
     var rows = S.db.items.filter(function (i) {
       if (S.df.mode === 'nop151' && i.p151) return false;
       if (S.df.mode === 'nomin' && i.min !== null) return false;
-      return !q || (i.name + ' ' + i.id + ' ' + i.cpn + ' ' + i.p151).toLowerCase().indexOf(q) >= 0;
+      if (cf && (i.category || '') !== cf) return false;
+      return !q || (i.name + ' ' + i.id + ' ' + i.cpn + ' ' + i.p151 + ' ' + (i.category || '')).toLowerCase().indexOf(q) >= 0;
     });
     $('dbody').innerHTML = rows.map(function (i) {
-      return '<tr class="border-t hover:bg-gray-50"><td class="p-2 text-xs">' + esc(i.id) + '</td><td class="p-2 text-xs">' + esc(i.cpn) + '</td><td class="p-2 text-xs">' + esc(i.p151 || '-') + '</td><td class="p-2">' + esc(i.name) + '</td><td class="p-2 text-xs">' + esc(i.unit) + '</td><td class="p-2 text-xs font-mono">' + esc(i.pack || '-') + '</td><td class="p-2 text-right">' + nf(i.rate) + '</td><td class="p-2 text-right">' + nf(i.min) + '</td>' +
+      return '<tr class="border-t hover:bg-gray-50"><td class="p-2 text-xs">' + esc(i.id) + '</td><td class="p-2 text-xs">' + esc(i.cpn) + '</td><td class="p-2 text-xs">' + esc(i.p151 || '-') + '</td><td class="p-2">' + esc(i.name) + '</td><td class="p-2 text-xs text-slate-600">' + esc(i.category || '-') + '</td><td class="p-2 text-xs">' + esc(i.unit) + '</td><td class="p-2 text-xs font-mono">' + esc(i.pack || '-') + '</td><td class="p-2 text-right">' + nf(i.rate) + '</td><td class="p-2 text-right">' + nf(i.min) + '</td>' +
         '<td class="p-2"><button type="button" onclick="STK.dbEdit(' + i.row + ')" class="text-xs text-blue-600 underline">แก้ไข</button></td></tr>';
-    }).join('') || '<tr><td colspan="9" class="p-4 text-center text-gray-400">ไม่พบรายการ</td></tr>';
+    }).join('') || '<tr><td colspan="10" class="p-4 text-center text-gray-400">ไม่พบรายการ</td></tr>';
     $('dcount').textContent = 'แสดง ' + rows.length + ' จาก ' + S.db.items.length + ' รายการ';
   }
   STK.dbEdit = function (row) {
-    var i = row ? S.db.items.filter(function (x) { return x.row === row; })[0] : { cpn: '', p151: '', name: '', unit: '', pack: '', rate: null, min: null, spec: '', purpose: '' };
+    var i = row ? S.db.items.filter(function (x) { return x.row === row; })[0] : { cpn: '', p151: '', name: '', unit: '', pack: '', category: 'เครื่องมือ & ปลอดเชื้อ', rate: null, min: null, spec: '', purpose: '' };
     function f(id, label, v, type, cls) { return '<div class="' + (cls || '') + '"><label class="text-xs text-gray-500">' + label + '</label><input id="' + id + '" type="' + (type || 'text') + '" step="any" value="' + esc(v === null || v === undefined ? '' : v) + '" class="' + INPUT + '"></div>'; }
+    var catSel = '<div><label class="text-xs text-gray-500">หมวดหมู่ตามงานทันตกรรม</label><select id="bCat" class="' + INPUT + '"><option value="">— เลือกหมวดหมู่ —</option>' +
+      DENTAL_CATS.map(function (c) { return '<option value="' + esc(c) + '"' + ((i.category || '') === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>';
     modal(row ? 'แก้ไขวัสดุ ' + esc(i.id) : 'เพิ่มวัสดุใหม่', '<div class="grid grid-cols-2 gap-3">' +
-      f('bName', 'ชื่อรายการ', i.name, 'text', 'col-span-2') + f('bCpn', 'รหัส CPN', i.cpn) + f('bP151', 'รหัส P151', i.p151) + f('bUnit', 'หน่วยนับ', i.unit) + f('bPack', 'ขนาดบรรจุ (เช่น 1x1, 1x6)', i.pack) + f('bRate', 'rate/เดือน', i.rate, 'number') + f('bMin', 'min (จุดสั่งซื้อ)', i.min, 'number') +
+      f('bName', 'ชื่อรายการ', i.name, 'text', 'col-span-2') + f('bCpn', 'รหัส CPN', i.cpn) + f('bP151', 'รหัส P151', i.p151) + catSel + f('bUnit', 'หน่วยนับ', i.unit) + f('bPack', 'ขนาดบรรจุ (เช่น 1x1, 1x6)', i.pack) + f('bRate', 'rate/เดือน', i.rate, 'number') + f('bMin', 'min (จุดสั่งซื้อ)', i.min, 'number') +
       '<div class="col-span-2"><label class="text-xs text-gray-500">คุณสมบัติทั่วไป / คุณลักษณะ (หนึ่งบรรทัดต่อหนึ่งข้อ — ใช้ในเอกสารกำหนดคุณลักษณะ)</label><textarea id="bSpec" rows="6" class="' + INPUT + '">' + esc(i.spec) + '</textarea></div>' +
       '<div class="col-span-2"><label class="text-xs text-gray-500">วัตถุประสงค์ในการใช้งาน (ข้อความต่อจากชื่อรายการ เช่น &quot;ใช้ในงานทันตกรรมเพื่อ…&quot;)</label><textarea id="bPurpose" rows="3" class="' + INPUT + '">' + esc(i.purpose) + '</textarea></div></div>' +
       '<div class="mt-3 flex gap-2"><button type="button" onclick="STK.dbSave(' + row + ')" class="' + BTN + 'bg-blue-500 text-white hover:bg-blue-600">บันทึก</button><button type="button" onclick="STK.close()" class="' + BTN + 'bg-gray-100 hover:bg-gray-200">ยกเลิก</button></div>');
   };
   STK.dbSave = async function (row) {
-    var r = await call('stockSaveDb', { row: row || 0, name: $('bName').value, cpn: $('bCpn').value, p151: $('bP151').value, unit: $('bUnit').value, pack: $('bPack').value, rate: $('bRate').value, min: $('bMin').value, spec: $('bSpec').value, purpose: $('bPurpose').value });
+    var r = await call('stockSaveDb', { row: row || 0, name: $('bName').value, cpn: $('bCpn').value, p151: $('bP151').value, category: $('bCat').value, unit: $('bUnit').value, pack: $('bPack').value, rate: $('bRate').value, min: $('bMin').value, spec: $('bSpec').value, purpose: $('bPurpose').value });
     if (!r) return;
     if (!r.success) return fail(r.error);
     STK.close(); S.board = null;
@@ -2500,18 +2514,6 @@
       showTable(); S.board = null; S.openReq = undefined;
       var s = $('stockApp'); if (s) s.innerHTML = '';
       return origLogout.apply(this, arguments);
-    };
-    // เปลี่ยนสถานะเป็น "จัดของแล้ว" → ถามว่าจะไปตัดสต็อกเลยไหม
-    var origUpdate = window.updateReq;
-    if (typeof origUpdate === 'function') window.updateReq = async function (rowIndex) {
-      var sel = $('status_' + rowIndex);
-      var status = sel ? sel.value : '';
-      var res = await origUpdate.apply(this, arguments);
-      if (status === 'จัดของแล้ว') {
-        var c = await Swal.fire({ icon: 'question', title: 'ตัดสต็อกใบเบิกนี้เลยไหม', text: 'ตรวจจำนวนที่จ่ายจริงแล้วยืนยันตัดสต็อกได้ที่หน้า "คลังวัสดุ > จ่ายออก"', showCancelButton: true, confirmButtonText: 'ไปตัดสต็อก', cancelButtonText: 'ไว้ทีหลัง' });
-        if (c.isConfirmed) STK.openDispenseForReq(rowIndex);
-      }
-      return res;
     };
   }
 

@@ -149,6 +149,68 @@
     <i class="fa-solid fa-chevron-up text-[10px]"></i> แสดงเมนูบน
   </button>
 
+  <!-- ไอคอนตะกร้าลอยด้านข้าง (ชี้เมาส์เห็นรายการย่อ / คลิกเปิดลิ้นชักตะกร้า) -->
+  <div id="floatingCartDock" class="fixed right-4 bottom-20 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-40"
+       onmouseenter="showMiniCart(true)" onmouseleave="scheduleHideMiniCart()">
+    <button type="button" onclick="openCartDrawer(true)"
+            class="relative flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white pl-4 pr-3.5 py-3 rounded-2xl shadow-xl shadow-blue-600/25 border border-white/20 transition-all hover:scale-105">
+      <i class="fa-solid fa-cart-shopping text-base"></i>
+      <span class="text-xs font-semibold hidden sm:inline">ตะกร้าเบิก</span>
+      <span id="floatCartBadge" class="min-w-[24px] h-6 px-1.5 rounded-full bg-amber-400 text-slate-900 text-xs font-bold inline-flex items-center justify-center shadow-sm">0</span>
+    </button>
+
+    <!-- หน้าต่างย่อแสดงรายการเมื่อวางเมาส์ (Mini-Cart Hover Popover) -->
+    <div id="miniCartPopover" class="hidden absolute right-0 bottom-14 sm:bottom-auto sm:right-full sm:top-1/2 sm:-translate-y-1/2 sm:mr-3 w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3.5 z-50">
+      <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+        <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-basket-shopping text-blue-600 mr-1.5"></i>รายการในตะกร้า</span>
+        <span id="miniCartCount" class="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">0 รายการ</span>
+      </div>
+      <div id="miniCartList" class="max-h-56 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar text-xs">
+        <p class="text-center text-slate-400 py-4">ยังไม่มีรายการในตะกร้า</p>
+      </div>
+      <div class="pt-2.5 mt-2 border-t border-slate-100 flex gap-2">
+        <button type="button" onclick="openCartDrawer(true)" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2 rounded-xl transition shadow-sm">
+          เปิดตะกร้า / แก้ไขจำนวน →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ลิ้นชักตะกร้าด้านข้าง (Slide-Over Cart Drawer เมื่อคลิกไอคอนตะกร้า) -->
+  <div id="cartDrawerBackdrop" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-50 flex justify-end" onclick="if(event.target===this)openCartDrawer(false)">
+    <div class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between p-5 animate-fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 inline-flex items-center justify-center">
+            <i class="fa-solid fa-cart-shopping"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-slate-800 text-base leading-tight">ตะกร้าวัสดุที่ต้องการเบิก</h3>
+            <p id="drawerCartSub" class="text-xs text-slate-400">0 รายการ</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="clearAllCart()" class="text-xs text-red-500 hover:bg-red-50 px-2.5 py-1 rounded-lg transition">ล้างตะกร้า</button>
+          <button type="button" onclick="openCartDrawer(false)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 inline-flex items-center justify-center text-lg leading-none">&times;</button>
+        </div>
+      </div>
+
+      <div id="emCart" class="overflow-y-auto flex-1 my-3 space-y-2 pr-1 custom-scrollbar">
+        <p class="text-center text-gray-400 text-sm py-10">ยังไม่มีรายการที่เลือก</p>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between text-sm">
+          <span class="text-slate-500">สรุปรายการที่เลือก</span>
+          <span id="emCartBadge" class="font-bold text-blue-700">0 รายการ</span>
+        </div>
+        <button type="button" onclick="triggerSubmitFromDrawer()" id="btnSubmitDrawer" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl py-3 transition shadow-md font-semibold text-sm">
+          <i class="fa-solid fa-paper-plane mr-1.5"></i> <span id="btnSubmitDrawerText">ส่งใบเบิกวัสดุออนไลน์</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <main id="mainContainer" class="max-w-6xl mx-auto pt-6 px-4 sm:px-6 transition-all duration-300">
     <!-- 1. ส่งเบิกวัสดุ -->
     <div id="reqTab" class="tab-content glass-card p-6">
@@ -269,37 +331,39 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="border border-slate-200 rounded-xl bg-white p-4 shadow-sm">
-              <div class="relative mb-3">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400"></i>
-                <input type="text" id="emSearch" onkeyup="filterEmergencyList()" placeholder="ค้นหาชื่อวัสดุ หรือรหัส DN/DT..." class="w-full border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200">
+          <div class="border border-slate-200 rounded-2xl bg-white p-4 sm:p-5 shadow-sm">
+            <!-- แถบค้นหา + ปุ่มรายการโปรด + ปุ่มเปิดตะกร้า -->
+            <div class="flex flex-col sm:flex-row gap-2.5 mb-3">
+              <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400"></i>
+                <input type="text" id="emSearch" oninput="filterEmergencyList()" placeholder="ค้นหาชื่อวัสดุ หรือรหัส DN/DT..." class="w-full border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200">
               </div>
-              <div class="flex gap-2 mb-3">
-                <button type="button" id="btnFavOnly" onclick="toggleFavOnly()" class="flex-1 py-1.5 text-xs font-medium rounded-lg bg-slate-50 text-slate-600 border border-slate-200">
-                  <i class="fa-solid fa-star mr-1"></i>เฉพาะรายการโปรด
+              <div class="flex gap-2 shrink-0">
+                <button type="button" onclick="addAllFavorites()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition whitespace-nowrap">
+                  <i class="fa-solid fa-star mr-1 text-amber-500"></i>เพิ่มรายการโปรดทั้งหมดลงตะกร้า
                 </button>
-                <button type="button" onclick="addAllFavorites()" class="flex-1 py-1.5 text-xs font-medium rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
-                  <i class="fa-solid fa-cart-plus mr-1"></i>เพิ่มโปรดทั้งหมดลงตะกร้า
+                <button type="button" onclick="openCartDrawer(true)" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition whitespace-nowrap inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-cart-shopping"></i> ดูตะกร้า (<span id="inlineCartCount">0</span>)
                 </button>
-              </div>
-              <div id="emList" class="overflow-y-auto h-[320px] space-y-2 pr-1 custom-scrollbar">
-                <p class="text-center text-gray-400 text-sm py-8"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดรายการ...</p>
               </div>
             </div>
 
-            <div class="border border-blue-200/80 rounded-xl bg-gradient-to-b from-blue-50/70 to-indigo-50/40 p-4 shadow-sm flex flex-col h-full">
-              <div class="flex items-center justify-between mb-3 border-b border-blue-200/70 pb-2.5">
-                <h3 class="font-semibold text-slate-700"><i class="fa-solid fa-cart-shopping text-blue-600 mr-1.5"></i>รายการที่ต้องการเบิก</h3>
-                <span id="emCartBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-600 text-white">0 รายการ</span>
-              </div>
+            <!-- แถบแยกหมวดหมู่ตามประเภทงานทันตกรรม -->
+            <div id="emCatBar" class="flex gap-1.5 overflow-x-auto scrollbar-hide pb-3 mb-2 border-b border-slate-100"></div>
 
-              <div id="emCart" class="overflow-y-auto flex-1 mb-4 space-y-2 min-h-[240px] max-h-[300px] pr-1 custom-scrollbar">
-                <p class="text-center text-gray-400 text-sm py-8">ยังไม่มีรายการที่เลือก</p>
-              </div>
+            <!-- ตารางการ์ดวัสดุแบบเต็มพื้นที่ (2-3 คอลัมน์) -->
+            <div id="emList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto max-h-[540px] pr-1 custom-scrollbar">
+              <p class="col-span-full text-center text-gray-400 text-sm py-10"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดรายการวัสดุ...</p>
+            </div>
 
-              <button type="submit" id="btnSubmitEm" class="w-full bg-emerald-600 text-white rounded-xl py-2.5 hover:bg-emerald-700 transition shadow-sm font-medium mt-auto">
-                <i class="fa-solid fa-paper-plane mr-1"></i> <span id="btnSubmitEmText">ส่งใบเบิกวัสดุออนไลน์</span>
+            <!-- แถบสรุปด้านล่างและปุ่มส่งใบเบิก -->
+            <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div class="text-sm text-slate-600 flex items-center gap-2">
+                <span id="bottomCartSummary">ยังไม่ได้เลือกรายการเข้าตะกร้า</span>
+                <button type="button" onclick="openCartDrawer(true)" class="text-xs text-blue-600 hover:underline font-medium">เปิดดู/แก้จำนวนในตะกร้า</button>
+              </div>
+              <button type="submit" id="btnSubmitEm" class="w-full sm:w-auto px-6 bg-emerald-600 text-white rounded-xl py-2.5 hover:bg-emerald-700 transition shadow-sm font-semibold">
+                <i class="fa-solid fa-paper-plane mr-1.5"></i> <span id="btnSubmitEmText">ส่งใบเบิกวัสดุออนไลน์</span>
               </button>
             </div>
           </div>
@@ -505,6 +569,7 @@
         navInner.classList.remove('max-w-4xl', 'max-w-6xl', 'max-w-[1440px]');
         navInner.classList.add(tabId === 'adminTab' ? 'max-w-[1440px]' : 'max-w-6xl');
       }
+      if (typeof syncFloatingCartVisibility === 'function') syncFloatingCartVisibility(tabId);
     }
 
     function checkUnit(inputId, outputId) {
@@ -572,7 +637,76 @@ function esc(s) {
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
 
-    // --- ระบบเบิกฉุกเฉิน --- //
+    // --- ระบบเบิกวัสดุออนไลน์ (แยกหมวดหมู่ตามงาน + ตะกร้าลอยด้านข้าง) --- //
+    var currentEmCat = 'all';
+    var miniCartHideTimer = null;
+    const EM_CATEGORIES = [
+      { id: 'all', label: 'ทั้งหมด', icon: 'fa-border-all' },
+      { id: 'fav', label: 'รายการโปรด', icon: 'fa-star' },
+      { id: 'งานอุดฟัน', label: 'งานอุดฟัน', icon: 'fa-tooth' },
+      { id: 'งานรักษารากฟัน', label: 'งานรักษารากฟัน', icon: 'fa-syringe' },
+      { id: 'ยาชา & ศัลยกรรม', label: 'ยาชา & ศัลยกรรม', icon: 'fa-kit-medical' },
+      { id: 'ขูดหินปูน & ป้องกัน', label: 'ขูดหินปูน & ป้องกัน', icon: 'fa-shield-heart' },
+      { id: 'พิมพ์ปาก & ฟันเทียม', label: 'พิมพ์ปาก & ฟันเทียม', icon: 'fa-teeth-open' },
+      { id: 'หัวกรอ & หัวขัด', label: 'หัวกรอ & หัวขัด', icon: 'fa-gear' },
+      { id: 'งานจัดฟัน', label: 'งานจัดฟัน', icon: 'fa-teeth' },
+      { id: 'เครื่องมือ & ปลอดเชื้อ', label: 'เครื่องมือ & ปลอดเชื้อ', icon: 'fa-screwdriver-wrench' }
+    ];
+
+    function inferDentalCategory(item) {
+      if (item && item.Category && String(item.Category).trim()) return String(item.Category).trim();
+      const n = String((item && item.ProductName) || '').toLowerCase();
+      if (/ortho|bracket|buccal tube|wire niti|wire ss|wire reverse|ligature|o-ring|oring|c-chain|coil spring|elastic|kobayachi|lingual|crimpable|seperator|separator|ลวดจัดฟัน|รีเทนเนอร์|retainer/.test(n)) return 'งานจัดฟัน';
+      if (/lidocaine|articaine|mepivacaine|scandonest|mepivastesin|ubistesin|septanest|local anes|topical anesthetic|ยาชา|haemostatic|hemostatic|gel foam|gelatemp|surgicel|alvogyl|analgesic paste|suture|ไหมเย็บ|blade|ใบมีด|surgical|implant|bone/.test(n)) return 'ยาชา & ศัลยกรรม';
+      if (/needle|เข็ม/.test(n) && !/endo|irrigat|needle shape/.test(n)) return 'ยาชา & ศัลยกรรม';
+      if (/k file|k-file|h file|h-file|c\+ file|file niti|file rotary|protaper|rotary m2|gutta percha|paperpoint|paper point|barbed broach|barb broach|gate drill|peeso|lentulo|root canal|ah plus|sealer|calcium hydroxide|ca\(oh\)2|ultracal|viopaste|iodoform|vitapex|edta|rc prep|clove oil|formocresol|hypochlorite|endodontic|endo |fiber post|fibrekleer/.test(n)) return 'งานรักษารากฟัน';
+      if (/\bbur\b|diamond|carbide|white stone|silicone finishing|enhance finishing|sand paper disc|pop-on|mendrel|mandrel|หัวกรอ|หัวขัด/.test(n)) return 'หัวกรอ & หัวขัด';
+      if (/prophy|rubber cup|rubber brush|fluoride|ฟลูออไรด์|sealant|floss|ไหมขัดฟัน|pumice|air polishing|cleansing powder|scaler|ขูดหินปูน|disclosing/.test(n)) return 'ขูดหินปูน & ป้องกัน';
+      if (/alginate|silicone|polysulfide|impression|bite registration|stone|velmix|plaster|ยิปซั่ม|ปูน|acrylic|monomer|meliodent|denture|ฟันปลอม|aluwax|\bwax\b|ขี้ผึ้ง|green stick|compound|tray|ถาดพิมพ์|shade guide|bite fork|porcelain|zinc oxide/.test(n)) return 'พิมพ์ปาก & ฟันเทียม';
+      if (/composite|flowable|filtek|harmonize|clearfil|premise|bonding|optibond|tetric|etching|etchant|amalgam|glass ionomer|vitrebond|fuji|ketac|liner|dycal|cavit|ceivitron|irm|intermediate|matrix|t-band|wedge|celluloid|mylar|articulating paper|gingival cord|retraction cord|gingival resin|gingival barrier|sofdam|bleaching|ฟอกสีฟัน|panavia|resin cement|temporary bond|core build|mixing pad/.test(n)) return 'งานอุดฟัน';
+      return 'เครื่องมือ & ปลอดเชื้อ';
+    }
+
+    function syncFloatingCartVisibility(activeTabId) {
+      const dock = document.getElementById('floatingCartDock');
+      if (!dock) return;
+      const reqVisible = activeTabId ? (activeTabId === 'reqTab') : !document.getElementById('reqTab').classList.contains('hidden');
+      const show = reqVisible && currentReqMode === 'emergency';
+      dock.classList.toggle('hidden', !show);
+      if (!show) openCartDrawer(false);
+    }
+
+    function showMiniCart(on) {
+      clearTimeout(miniCartHideTimer);
+      const pop = document.getElementById('miniCartPopover');
+      if (pop) pop.classList.toggle('hidden', !on);
+    }
+
+    function scheduleHideMiniCart() {
+      clearTimeout(miniCartHideTimer);
+      miniCartHideTimer = setTimeout(() => showMiniCart(false), 180);
+    }
+
+    function openCartDrawer(on) {
+      showMiniCart(false);
+      const bd = document.getElementById('cartDrawerBackdrop');
+      if (bd) bd.classList.toggle('hidden', !on);
+    }
+
+    function clearAllCart() {
+      if (!Object.keys(emCart).length) return;
+      emCart = {};
+      renderCart();
+      refreshEmList();
+    }
+
+    function triggerSubmitFromDrawer() {
+      openCartDrawer(false);
+      const form = document.getElementById('reqForm');
+      if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
+      else if (form) form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+
     function setReqMode(mode) {
       // ระหว่างแก้ไขรายการเดิม ห้ามสลับไปโหมดอัปโหลด
       if (editingRow && mode === 'upload') {
@@ -588,29 +722,31 @@ function esc(s) {
       const fileInput = document.getElementById('reqFile');
 
       if (mode === 'upload') {
-        btnUp.className = "flex-1 py-2 text-sm font-medium rounded-md bg-white text-gray-800 shadow transition-all duration-200";
-        btnEm.className = "flex-1 py-2 text-sm font-medium rounded-md text-gray-500 hover:text-gray-700 transition-all duration-200";
+        btnUp.className = "flex-1 py-2 text-sm font-medium rounded-lg bg-white text-slate-800 shadow-sm transition-all duration-200";
+        btnEm.className = "flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 hover:text-slate-700 transition-all duration-200";
         secUp.classList.remove('hidden');
         secEm.classList.add('hidden');
         fileInput.required = true;
       } else {
-        btnEm.className = "flex-1 py-2 text-sm font-medium rounded-md bg-white text-gray-800 shadow transition-all duration-200";
-        btnUp.className = "flex-1 py-2 text-sm font-medium rounded-md text-gray-500 hover:text-gray-700 transition-all duration-200";
+        btnEm.className = "flex-1 py-2 text-sm font-medium rounded-lg bg-white text-slate-800 shadow-sm transition-all duration-200";
+        btnUp.className = "flex-1 py-2 text-sm font-medium rounded-lg text-slate-500 hover:text-slate-700 transition-all duration-200";
         secEm.classList.remove('hidden');
         secUp.classList.add('hidden');
         fileInput.required = false;
 
         if (emCatalog.length === 0) fetchEmergencyCatalog();
       }
+      syncFloatingCartVisibility();
     }
 
     function fetchEmergencyCatalog() {
       google.script.run.withSuccessHandler(res => {
         if (res.success) {
-          emCatalog = res.data;
+          emCatalog = (res.data || []).map(it => Object.assign({}, it, { _cat: inferDentalCategory(it) }));
+          renderEmCatBar();
           renderEmList();
         } else {
-          document.getElementById('emList').innerHTML = `<p class="text-center text-red-400 text-sm py-4">โหลดข้อมูลล้มเหลว: ${res.error}</p>`;
+          document.getElementById('emList').innerHTML = `<p class="col-span-full text-center text-red-400 text-sm py-4">โหลดข้อมูลล้มเหลว: ${res.error}</p>`;
         }
       }).getEmergencyCatalog();
     }
@@ -620,10 +756,47 @@ function esc(s) {
       return new Promise(resolve => {
         if (emCatalog.length) { resolve(true); return; }
         google.script.run.withSuccessHandler(res => {
-          if (res && res.success) { emCatalog = res.data; renderEmList(); resolve(true); }
-          else resolve(false);
+          if (res && res.success) {
+            emCatalog = (res.data || []).map(it => Object.assign({}, it, { _cat: inferDentalCategory(it) }));
+            renderEmCatBar();
+            renderEmList();
+            resolve(true);
+          } else resolve(false);
         }).withFailureHandler(() => resolve(false)).getEmergencyCatalog();
       });
+    }
+
+    function selectEmCat(catId) {
+      currentEmCat = catId;
+      showFavOnly = (catId === 'fav');
+      renderEmCatBar();
+      refreshEmList();
+    }
+
+    function renderEmCatBar() {
+      const bar = document.getElementById('emCatBar');
+      if (!bar) return;
+      const counts = { all: emCatalog.length, fav: 0 };
+      emCatalog.forEach(it => {
+        const c = it._cat || inferDentalCategory(it);
+        counts[c] = (counts[c] || 0) + 1;
+        if (favIds.has(it.ProductID)) counts.fav++;
+      });
+      bar.innerHTML = EM_CATEGORIES.map(c => {
+        const active = currentEmCat === c.id;
+        const cnt = counts[c.id] || 0;
+        const starCls = c.id === 'fav' ? (active ? 'text-amber-300' : 'text-amber-500') : '';
+        return `<button type="button" onclick="selectEmCat('${esc(c.id)}')"
+          class="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+            active
+              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
+          }">
+          <i class="fa-solid ${c.icon} ${starCls}"></i>
+          <span>${esc(c.label)}</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[11px] ${active ? 'bg-white/20 text-white' : 'bg-white text-slate-500 border border-slate-200/80'}">${cnt}</span>
+        </button>`;
+      }).join('');
     }
 
     function filterEmergencyList() {
@@ -634,60 +807,78 @@ function esc(s) {
     function renderEmList(filterText = '') {
       let rows = [];
       emCatalog.forEach((item, idx) => {
+        const cat = item._cat || inferDentalCategory(item);
+        const isFav = favIds.has(item.ProductID);
+        if (currentEmCat === 'fav' && !isFav) return;
+        if (currentEmCat !== 'all' && currentEmCat !== 'fav' && cat !== currentEmCat) return;
         if (filterText) {
           const matchName = item.ProductName.toLowerCase().indexOf(filterText) !== -1;
           const matchId = (item.ProductID || '').toLowerCase().indexOf(filterText) !== -1;
           if (!matchName && !matchId) return;
         }
-        const isFav = favIds.has(item.ProductID);
-        if (showFavOnly && !isFav) return;
-        rows.push({ item, idx, isFav });
+        rows.push({ item, idx, isFav, cat });
       });
       // รายการโปรดขึ้นก่อน แล้วเรียงตามลำดับเดิมในชีต
       rows.sort((a, b) => (b.isFav - a.isFav) || (a.idx - b.idx));
 
       let html = '';
-      rows.forEach(({ item, idx, isFav }) => {
+      rows.forEach(({ item, idx, isFav, cat }) => {
+        const inCart = emCart[idx];
+        const qty = inCart ? inCart.qty : 0;
+        const unitStr = [item.MediUnitName, item.PackName].filter(Boolean).join(' · ') || '-';
+        const cardCls = qty > 0
+          ? 'border-blue-400 bg-blue-50/40 ring-1 ring-blue-200'
+          : (isFav ? 'border-amber-200 bg-amber-50/40 hover:border-amber-300' : 'border-slate-200/80 bg-white hover:border-blue-200 hover:bg-slate-50/50');
+
+        const actionHtml = qty > 0
+          ? `<div class="flex items-center gap-1 bg-white rounded-lg p-0.5 border border-blue-300 shadow-sm shrink-0">
+               <button type="button" onclick="updateCart(${idx}, -1)" class="w-7 h-7 rounded-md text-red-500 hover:bg-red-50 font-bold flex items-center justify-center">-</button>
+               <input type="number" min="0" value="${qty}" onchange="setCartQty(${idx}, this.value)" class="w-10 text-center text-xs font-bold text-blue-700 bg-transparent focus:outline-none">
+               <button type="button" onclick="updateCart(${idx}, 1)" class="w-7 h-7 rounded-md bg-blue-600 text-white hover:bg-blue-700 font-bold flex items-center justify-center">+</button>
+             </div>`
+          : `<button type="button" onclick="addToCart(${idx})" class="shrink-0 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 hover:border-blue-600 px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+               <i class="fa-solid fa-plus mr-0.5"></i> ใส่ตะกร้า
+             </button>`;
+
         html += `
-          <div class="flex justify-between items-center p-2 border ${isFav ? 'border-yellow-200 bg-yellow-50' : 'border-gray-100 bg-white'} rounded hover:bg-gray-50 transition-colors">
-            <div class="flex items-center w-3/4 pr-2">
-              <button type="button" onclick="toggleFav(${idx})" title="${isFav ? 'เอาออกจากรายการโปรด' : 'เพิ่มเป็นรายการโปรด'}" class="text-lg mr-2 leading-none ${isFav ? 'text-yellow-400' : 'text-gray-300 hover:text-yellow-300'}">
+          <div class="flex justify-between items-center gap-2 p-3 border ${cardCls} rounded-xl transition-all">
+            <div class="flex items-start gap-2 min-w-0 flex-1">
+              <button type="button" onclick="toggleFav(${idx})" title="${isFav ? 'เอาออกจากรายการโปรด' : 'เพิ่มเป็นรายการโปรด'}" class="text-base mt-0.5 leading-none shrink-0 ${isFav ? 'text-amber-400' : 'text-slate-300 hover:text-amber-300'}">
                 <i class="fa-${isFav ? 'solid' : 'regular'} fa-star"></i>
               </button>
-              <div class="text-sm">
-                <div class="font-medium text-gray-700 leading-tight" title="${item.ProductName}">${item.ProductName}</div>
-                <div class="text-[11px] text-gray-400 mt-0.5">${item.ProductID} | ${item.PackName || '-'}</div>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-slate-800 leading-snug line-clamp-2" title="${esc(item.ProductName)}">${esc(item.ProductName)}</div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-400">
+                  <span class="font-mono">${esc(item.ProductID)}</span>
+                  <span>·</span>
+                  <span>${esc(unitStr)}</span>
+                  ${currentEmCat === 'all' ? `<span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-500">${esc(cat)}</span>` : ''}
+                </div>
               </div>
             </div>
-            <button type="button" onclick="addToCart(${idx})" class="bg-blue-100 text-blue-600 px-2.5 py-1.5 rounded-md text-xs font-medium hover:bg-blue-200 transition">
-              <i class="fa-solid fa-plus"></i> เพิ่ม
-            </button>
+            ${actionHtml}
           </div>
         `;
       });
 
-      const emptyMsg = showFavOnly ? 'ยังไม่มีรายการโปรด กดรูปดาวที่รายการเพื่อเพิ่ม' : 'ไม่พบรายการที่ค้นหา';
-      document.getElementById('emList').innerHTML = html || `<p class="text-center text-gray-400 text-sm mt-4">${emptyMsg}</p>`;
+      const emptyMsg = currentEmCat === 'fav' ? 'ยังไม่มีรายการโปรด กดรูปดาว ⭐ ที่รายการวัสดุเพื่อบันทึกเป็นรายการโปรดของหน่วยบริการ' : 'ไม่พบรายการวัสดุในหมวดหรือคำค้นหานี้';
+      document.getElementById('emList').innerHTML = html || `<p class="col-span-full text-center text-slate-400 text-sm py-10">${emptyMsg}</p>`;
     }
 
     // --- รายการโปรด (บันทึกตามรหัสหน่วยบริการ) --- //
     function refreshEmList() {
       if (!emCatalog.length) return;
-      renderEmList(document.getElementById('emSearch').value.toLowerCase());
+      renderEmCatBar();
+      const qEl = document.getElementById('emSearch');
+      renderEmList(qEl ? qEl.value.toLowerCase() : '');
     }
 
     function updateFavToggleUi() {
-      const btn = document.getElementById('btnFavOnly');
-      if (!btn) return;
-      btn.className = showFavOnly
-        ? 'flex-1 py-1.5 text-xs font-medium rounded-md bg-yellow-100 text-yellow-700 border border-yellow-300'
-        : 'flex-1 py-1.5 text-xs font-medium rounded-md bg-gray-50 text-gray-500 border';
+      renderEmCatBar();
     }
 
     function toggleFavOnly() {
-      showFavOnly = !showFavOnly;
-      updateFavToggleUi();
-      refreshEmList();
+      selectEmCat(currentEmCat === 'fav' ? 'all' : 'fav');
     }
 
     function resetFavorites() {
@@ -750,6 +941,7 @@ function esc(s) {
       if (emCart[idx]) emCart[idx].qty += 1;
       else emCart[idx] = { item: emCatalog[idx], qty: 1 };
       renderCart();
+      refreshEmList();
     }
 
     function updateCart(idx, delta) {
@@ -757,6 +949,7 @@ function esc(s) {
       emCart[idx].qty += delta;
       if (emCart[idx].qty <= 0) delete emCart[idx];
       renderCart();
+      refreshEmList();
     }
 
     function setCartQty(idx, val) {
@@ -765,34 +958,65 @@ function esc(s) {
       if (q <= 0) delete emCart[idx];
       else emCart[idx].qty = q;
       renderCart();
+      refreshEmList();
     }
 
     function renderCart() {
       let html = '';
+      let miniHtml = '';
       let keys = Object.keys(emCart);
+      let totalUnits = 0;
+      keys.forEach(k => { totalUnits += Number(emCart[k].qty) || 0; });
+
       const badgeEl = document.getElementById('emCartBadge');
-      if (badgeEl) badgeEl.textContent = `${keys.length} รายการ`;
+      if (badgeEl) badgeEl.textContent = `${keys.length} รายการ (รวม ${totalUnits} หน่วย)`;
+      const floatBadge = document.getElementById('floatCartBadge');
+      if (floatBadge) floatBadge.textContent = String(keys.length);
+      const inlineCnt = document.getElementById('inlineCartCount');
+      if (inlineCnt) inlineCnt.textContent = String(keys.length);
+      const miniCnt = document.getElementById('miniCartCount');
+      if (miniCnt) miniCnt.textContent = `${keys.length} รายการ`;
+      const drawerSub = document.getElementById('drawerCartSub');
+      if (drawerSub) drawerSub.textContent = `${keys.length} รายการ · รวม ${totalUnits} หน่วย`;
+      const btmSum = document.getElementById('bottomCartSummary');
+      if (btmSum) {
+        btmSum.innerHTML = keys.length > 0
+          ? `<i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i>เลือกไว้แล้ว <b class="text-slate-800">${keys.length} รายการ</b> (รวม ${totalUnits} หน่วย)`
+          : 'ยังไม่ได้เลือกรายการเข้าตะกร้า';
+      }
+
       if (keys.length === 0) {
-        html = '<p class="text-center text-gray-400 text-sm py-8">ยังไม่มีรายการที่เลือก</p>';
+        html = '<p class="text-center text-gray-400 text-sm py-10">ยังไม่มีรายการที่เลือก</p>';
+        miniHtml = '<p class="text-center text-slate-400 py-4">ยังไม่มีรายการในตะกร้า</p>';
       } else {
         keys.forEach(idx => {
           let c = emCart[idx];
+          const unitStr = [c.item.MediUnitName, c.item.PackName].filter(Boolean).join(' · ') || '-';
           html += `
-            <div class="flex justify-between items-center p-2.5 bg-white border border-blue-100 rounded-xl shadow-sm">
-              <div class="text-sm w-[56%]">
-                <div class="font-medium text-slate-700 leading-tight line-clamp-2" title="${c.item.ProductName}">${c.item.ProductName}</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">${c.item.PackName || '-'}</div>
+            <div class="flex justify-between items-center gap-2 p-2.5 bg-slate-50/70 border border-slate-200 rounded-xl">
+              <div class="text-sm min-w-0 flex-1">
+                <div class="font-medium text-slate-800 leading-snug line-clamp-2" title="${esc(c.item.ProductName)}">${esc(c.item.ProductName)}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 font-mono">${esc(c.item.ProductID)} · ${esc(unitStr)}</div>
               </div>
-              <div class="flex items-center space-x-1 bg-slate-50 rounded-lg p-1 border border-slate-200">
+              <div class="flex items-center gap-1 bg-white rounded-lg p-1 border border-slate-200 shrink-0">
                 <button type="button" onclick="updateCart(${idx}, -1)" class="w-6 h-6 bg-white text-red-500 rounded border hover:bg-red-50 flex items-center justify-center font-bold">-</button>
                 <input type="number" min="0" value="${c.qty}" onchange="setCartQty(${idx}, this.value)" class="text-sm w-12 text-center font-semibold bg-white border rounded py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-300">
                 <button type="button" onclick="updateCart(${idx}, 1)" class="w-6 h-6 bg-white text-emerald-600 rounded border hover:bg-emerald-50 flex items-center justify-center font-bold">+</button>
               </div>
             </div>
           `;
+          miniHtml += `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-50 last:border-0">
+              <span class="truncate text-slate-700 font-medium">${esc(c.item.ProductName)}</span>
+              <span class="shrink-0 font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">x${c.qty}</span>
+            </div>
+          `;
         });
       }
-      document.getElementById('emCart').innerHTML = html;
+      const cartEl = document.getElementById('emCart');
+      if (cartEl) cartEl.innerHTML = html;
+      const miniEl = document.getElementById('miniCartList');
+      if (miniEl) miniEl.innerHTML = miniHtml;
     }
 
     // --- ผู้ลงนามในใบเบิก (ตามหน่วยบริการ) --- //
@@ -846,6 +1070,8 @@ function esc(s) {
       const banner = document.getElementById('editBanner');
       const btn = document.getElementById('btnSubmitEm');
       const btnText = document.getElementById('btnSubmitEmText');
+      const drawerBtn = document.getElementById('btnSubmitDrawer');
+      const drawerBtnText = document.getElementById('btnSubmitDrawerText');
       const codeInput = document.getElementById('reqUnitCode');
 
       if (on) {
@@ -853,15 +1079,25 @@ function esc(s) {
           'กำลังแก้ไขรายการเบิกเมื่อ ' + (dateText || '') + ' — เมื่อบันทึก ระบบจะเขียนทับรายการและไฟล์เดิม';
         banner.classList.remove('hidden');
         btnText.textContent = 'บันทึกการแก้ไข (เขียนทับรายการเดิม)';
-        btn.classList.remove('bg-green-500', 'hover:bg-green-600');
-        btn.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
+        if (drawerBtnText) drawerBtnText.textContent = 'บันทึกการแก้ไข (เขียนทับรายการเดิม)';
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700', 'bg-green-500', 'hover:bg-green-600');
+        btn.classList.add('bg-amber-500', 'hover:bg-amber-600');
+        if (drawerBtn) {
+          drawerBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+          drawerBtn.classList.add('bg-amber-500', 'hover:bg-amber-600');
+        }
         codeInput.readOnly = true;
         codeInput.classList.add('bg-gray-50', 'text-gray-500');
       } else {
         banner.classList.add('hidden');
         btnText.textContent = 'ส่งใบเบิกวัสดุออนไลน์';
-        btn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
-        btn.classList.add('bg-green-500', 'hover:bg-green-600');
+        if (drawerBtnText) drawerBtnText.textContent = 'ส่งใบเบิกวัสดุออนไลน์';
+        btn.classList.remove('bg-amber-500', 'hover:bg-amber-600', 'bg-yellow-500', 'hover:bg-yellow-600');
+        btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        if (drawerBtn) {
+          drawerBtn.classList.remove('bg-amber-500', 'hover:bg-amber-600');
+          drawerBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        }
         codeInput.readOnly = false;
         codeInput.classList.remove('bg-gray-50', 'text-gray-500');
       }
@@ -1019,21 +1255,16 @@ function esc(s) {
           Swal.fire({
             icon: 'success',
             title: wasEdit ? 'บันทึกการแก้ไขเรียบร้อยแล้ว' : 'ส่งเบิกวัสดุเรียบร้อยแล้ว',
-            text: 'กดปุ่มด้านล่างเพื่อเปิดพิมพ์/บันทึก PDF ใบเบิก หรือดาวน์โหลดไฟล์ .xls' +
+            text: 'กดปุ่มด้านล่างเพื่อเปิดพิมพ์หรือบันทึก PDF ใบเบิกวัสดุทันตกรรม' +
                   (res.staffSaveError ? ' (หมายเหตุ: บันทึกชื่อผู้ลงนามลงชีตไม่สำเร็จ: ' + res.staffSaveError + ')' : ''),
-            showDenyButton: true,
             showCancelButton: true,
             allowOutsideClick: false,
             confirmButtonText: '<i class="fa-solid fa-print"></i> พิมพ์ / บันทึก PDF ใบเบิก',
-            denyButtonText: '<i class="fa-solid fa-file-excel"></i> โหลดไฟล์ .xls (CPN)',
             cancelButtonText: 'ปิด',
-            confirmButtonColor: '#3b82f6',
-            denyButtonColor: '#059669'
+            confirmButtonColor: '#3b82f6'
           }).then(r => {
             if (r.isConfirmed) {
               XlsWriter.openRequisitionPrintWindow(docPayload);
-            } else if (r.isDenied) {
-              XlsWriter.downloadClientOrder(docPayload.items, docPayload.unitCode, docPayload.xlsDateStr);
             }
           });
         }).withFailureHandler(err => {
@@ -1170,127 +1401,189 @@ function esc(s) {
       }
     }
 
-    // ดาวน์โหลดไฟล์ .xls (พร้อม Name Box qryClientOrderExport สำหรับโปรแกรม CPN) จากแถวในชีต "รับข้อมูล"
-    async function downloadReqXls(rowIndex, unitCode, unitNameHint, dateHint, isAdminMode) {
+    // เมนูจ่ายของ Admin: เปิดหน้าต่างปรับยอดจ่ายจริงก่อน → ยืนยันตัดสต็อกในเว็บ + สร้างไฟล์ .xls ตามยอดจ่ายจริงเพื่อนำไปตัดยอดในชมพูนุท (CPN)
+    async function openAdminDispenseModal(rowIndex, unitCode, unitNameHint, dateHint) {
       showLoader();
+      let docData = null, stockInfo = null;
       try {
-        const d = await fetchReqDocData(rowIndex, unitCode, unitNameHint, dateHint);
+        const results = await Promise.all([
+          fetchReqDocData(rowIndex, unitCode, unitNameHint, dateHint),
+          gasCall('stockGetRequisitionLines', [rowIndex]).catch(() => null)
+        ]);
+        docData = results[0];
+        stockInfo = results[1];
         hideLoader();
-        XlsWriter.downloadClientOrder(d.items, d.unitCode, d.xlsDateStr || d.dateText);
       } catch (err) {
         hideLoader();
-        Swal.fire('ไม่สามารถสร้างไฟล์ .xls ได้', err.message || String(err), 'error');
-        return;
-      }
-      if (isAdminMode && typeof GAS_ADMIN_PIN !== 'undefined' && GAS_ADMIN_PIN) {
-        await promptDispenseAfterXls(rowIndex, unitCode, unitNameHint);
-      }
-    }
-
-    // หลัง Admin โหลด .xls ถามยืนยันตัดสต็อกในคลังทันที (ตรวจรายการ + แผน FEFO ก่อนกดยืนยัน)
-    async function promptDispenseAfterXls(rowIndex, unitCode, unitNameHint) {
-      let info;
-      try {
-        info = await gasCall('stockGetRequisitionLines', [rowIndex]);
-      } catch (e) {
-        return; // ถ้าโหลดข้อมูลสต็อกไม่ได้ ไม่ขวางการดาวน์โหลดไฟล์ .xls
-      }
-      if (!info) return;
-      if (info.cut) {
-        Swal.fire({
-          toast: true, position: 'top-end', icon: 'info',
-          title: 'ดาวน์โหลด .xls แล้ว (ใบเบิกนี้ตัดสต็อกแล้ว: ' + info.cut + ')',
-          showConfirmButton: false, timer: 2800
-        });
-        return;
+        return Swal.fire('ไม่สามารถเปิดข้อมูลใบเบิกได้', err.message || String(err), 'error');
       }
 
-      const preview = Array.isArray(info.preview) ? info.preview : [];
-      const unmapped = Array.isArray(info.unmapped) ? info.unmapped : [];
+      const docItems = Array.isArray(docData.items) ? docData.items : [];
+      if (!docItems.length) {
+        return Swal.fire('ไม่พบรายการวัสดุ', 'ใบเบิกนี้ไม่มีข้อมูลรายการวัสดุออนไลน์', 'warning');
+      }
+
       const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-      if (!preview.length) {
-        await Swal.fire({
-          icon: 'warning',
-          title: 'ไม่พบรายการที่ตัดสต็อกได้',
-          html: '<div class="text-sm text-left">ดาวน์โหลดไฟล์ <b>.xls</b> เรียบร้อยแล้ว แต่ไม่พบรายการวัสดุที่ผูกกับฐานข้อมูลคลัง</div>'
+      const previewByCpn = {};
+      const previewByItemId = {};
+      if (stockInfo && Array.isArray(stockInfo.lines) && Array.isArray(stockInfo.preview)) {
+        stockInfo.preview.forEach(p => { previewByItemId[p.itemId] = p; });
+        stockInfo.lines.forEach(l => {
+          const k = String(l.cpn || '').trim().toUpperCase();
+          if (k && previewByItemId[l.itemId]) {
+            previewByCpn[k] = Object.assign({ cpn: k }, previewByItemId[l.itemId]);
+          }
         });
-        return;
       }
+      const dispensedMap = (stockInfo && stockInfo.dispensed) ? stockInfo.dispensed : {};
+      const alreadyCut = !!(stockInfo && stockInfo.cut);
 
-      const rowsHtml = preview.map((p, idx) => {
-        const avail = p.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0) + (p.short > 0 ? 0 : 0);
-        const lotTxt = p.allocs.length
-          ? p.allocs.map(a => `${escH(a.lotNo || a.lotId)}${a.expiry ? ' (exp ' + escH(a.expiry) + ')' : ''} x${a.qty}`).join('<br>')
-          : '<span class="text-red-600">ไม่มีล็อตพร้อมจ่าย</span>';
-        const warnTxt = p.error
-          ? `<span class="text-red-600 font-medium">${escH(p.error)}</span>`
-          : (p.short > 0 ? `<span class="text-amber-700 font-medium">ขาด ${p.short} ${escH(p.unit || '')}</span>` : '<span class="text-emerald-700">พร้อมตัด</span>');
-        return `<tr class="border-t">
-          <td class="p-1.5 text-left"><div class="font-medium text-slate-800">${escH(p.name)}</div><div class="text-[11px] text-slate-400">${escH(p.itemId)}</div></td>
-          <td class="p-1.5 text-center whitespace-nowrap">${p.qty} ${escH(p.unit || '')}</td>
-          <td class="p-1.5 text-center"><input type="number" min="0" step="any" data-idx="${idx}" data-itemid="${escH(p.itemId)}" class="xls-disp-qty border rounded px-1.5 py-0.5 w-16 text-center text-xs font-semibold" value="${p.short > 0 ? Math.max(0, p.qty - p.short) : p.qty}"></td>
-          <td class="p-1.5 text-[11px] text-slate-600 text-left">${lotTxt}</td>
-          <td class="p-1.5 text-xs text-center">${warnTxt}</td>
+      const rowsHtml = docItems.map((it, idx) => {
+        const rawPid = String(it.ProductID || '').trim().toUpperCase();
+        const pid = rawPid === 'DN00353' ? 'DT00228' : rawPid;
+        const reqQty = Number(it.ToOrder) || 0;
+        const pv = previewByCpn[pid] || previewByCpn[rawPid] || null;
+        const itemId = pv ? pv.itemId : '';
+        const unitLabel = (pv && pv.unit) || it.MediUnitName || it.PackName || '';
+        const availQty = pv ? pv.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0) : null;
+
+        let defaultQty = reqQty;
+        if (alreadyCut && itemId) {
+          defaultQty = dispensedMap[itemId] !== undefined ? Number(dispensedMap[itemId]) : 0;
+        } else if (pv && pv.short > 0) {
+          defaultQty = Math.max(0, reqQty - pv.short);
+        }
+
+        const lotTxt = alreadyCut
+          ? `<span class="text-emerald-700 font-medium">ตัดคลังแล้ว (${escH(stockInfo.cut)})</span>`
+          : (!pv
+              ? '<span class="text-amber-600">ไม่ผูกคลังเว็บ (ออกเฉพาะ .xls)</span>'
+              : (pv.allocs.length
+                  ? pv.allocs.map(a => `${escH(a.lotNo || a.lotId)}${a.expiry ? ' (exp ' + escH(a.expiry) + ')' : ''} x${a.qty}`).join('<br>')
+                  : '<span class="text-red-600 font-medium">ไม่มีล็อตพร้อมจ่าย</span>'));
+
+        return `<tr class="border-t hover:bg-slate-50">
+          <td class="p-2 text-left">
+            <div class="font-medium text-slate-800">${escH(it.ProductName)}</div>
+            <div class="text-[11px] text-slate-400 font-mono">${escH(pid)}${itemId ? ' · ' + escH(itemId) : ''}</div>
+          </td>
+          <td class="p-2 text-center whitespace-nowrap text-slate-600">${availQty !== null ? (availQty + ' ' + escH(unitLabel)) : '-'}</td>
+          <td class="p-2 text-center whitespace-nowrap font-medium">${reqQty} ${escH(unitLabel)}</td>
+          <td class="p-2 text-center">
+            <input type="number" min="0" step="any" data-idx="${idx}" data-pid="${escH(pid)}" data-itemid="${escH(itemId)}"
+              class="xls-disp-qty border border-blue-300 rounded-lg px-2 py-1 w-20 text-center text-sm font-bold text-blue-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
+              value="${defaultQty}">
+          </td>
+          <td class="p-2 text-[11px] text-slate-600 text-left">${lotTxt}</td>
         </tr>`;
       }).join('');
 
-      const unmappedHtml = unmapped.length
-        ? `<div class="mt-2 p-2 rounded bg-red-50 border border-red-200 text-xs text-red-700 text-left"><b>รายการที่ยังไม่ผูก Database (ไม่ถูกตัดสต็อก):</b> ${unmapped.map(u => escH(u.cpn + ' ' + u.name + ' x' + u.qty)).join(', ')}</div>`
-        : '';
+      const readModalData = () => {
+        const xlsItems = [];
+        const stockLines = [];
+        document.querySelectorAll('.xls-disp-qty').forEach(inp => {
+          const idx = Number(inp.dataset.idx);
+          const q = Number(inp.value) || 0;
+          if (!(q > 0)) return;
+          const orig = docItems[idx];
+          if (orig) {
+            xlsItems.push(Object.assign({}, orig, { ToOrder: q }));
+          }
+          if (inp.dataset.itemid) {
+            stockLines.push({ itemId: inp.dataset.itemid, qty: q });
+          }
+        });
+        return { xlsItems, stockLines };
+      };
+
+      const headerBanner = alreadyCut
+        ? `<div class="mb-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 text-left">
+             <i class="fa-solid fa-circle-check mr-1"></i><b>ใบเบิกนี้ตัดสต็อกในคลังเว็บไปแล้ว (ชุด ${escH(stockInfo.cut)})</b> — ตัวเลขช่อง "จ่ายจริง" ดึงจากยอดที่ตัดจริง สามารถปรับแก้หรือกดดาวน์โหลดไฟล์ <b>.xls</b> เพื่อนำไปตัดยอดในชมพูนุทได้ทันที
+           </div>`
+        : `<div class="mb-3 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 text-left">
+             <b>ขั้นตอนเดียวจบ:</b> ปรับแก้ตัวเลขช่อง <b>"จ่ายจริง"</b> ด้านล่างให้ตรงกับของที่จัดให้หน่วยบริการ แล้วกดปุ่มสีเขียวเพื่อ <b>ตัดสต็อกคลังเว็บ + เปลี่ยนสถานะเป็น "จัดของแล้ว" + ดาวน์โหลดไฟล์ .xls (ยอดจ่ายจริง)</b> ไปตัดยอดในโปรแกรมชมพูนุท
+           </div>`;
+
+      let modalChoice = null; // 'cut_and_xls' | 'xls_only'
+      let modalData = null;
 
       const res = await Swal.fire({
-        title: 'ตัดสต็อกในคลังเลยไหม?',
-        width: 780,
-        html: `<div class="text-left text-xs text-slate-600 mb-2">ดาวน์โหลดไฟล์ <b>.xls</b> สำหรับ <b>${escH(info.unitName || unitNameHint)}</b> (แถว ${rowIndex}) เรียบร้อยแล้ว<br>ตรวจสอบรายการและล็อตที่จะตัด (FEFO) ด้านล่าง สามารถแก้จำนวนจ่ายจริงได้ และเมื่อกดยืนยันจะเปลี่ยนสถานะใบเบิกเป็น <b>"จัดของแล้ว"</b> ให้อัตโนมัติ</div>` +
-          `<div class="max-h-72 overflow-y-auto border rounded-lg"><table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0"><tr>` +
-          `<th class="p-1.5 text-left">วัสดุ</th><th class="p-1.5 text-center">ขอเบิก</th><th class="p-1.5 text-center">จ่ายจริง</th><th class="p-1.5 text-left">ล็อตที่ตัด (FEFO)</th><th class="p-1.5 text-center">สถานะ</th>` +
-          `</tr></thead><tbody>${rowsHtml}</tbody></table></div>${unmappedHtml}`,
-        icon: 'question',
+        title: `จ่ายของ & สร้างไฟล์ตัดยอดชมพูนุท — ${escH((stockInfo && stockInfo.unitName) || docData.unitName || unitNameHint)}`,
+        width: 860,
+        html: headerBanner +
+          `<div class="max-h-80 overflow-y-auto border border-slate-200 rounded-xl"><table class="w-full text-xs border-collapse"><thead class="bg-slate-100 sticky top-0"><tr>` +
+          `<th class="p-2 text-left">รายการวัสดุ (CPN)</th><th class="p-2 text-center">คงคลังใช้ได้</th><th class="p-2 text-center">ขอเบิก</th><th class="p-2 text-center">จ่ายจริง (แก้ได้)</th><th class="p-2 text-left">ล็อตที่ตัด (FEFO)</th>` +
+          `</tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
+        showDenyButton: !alreadyCut,
         showCancelButton: true,
-        confirmButtonColor: '#10b981',
-        confirmButtonText: '<i class="fa-solid fa-check mr-1"></i> ยืนยันตัดสต็อกเลย',
-        cancelButtonText: 'ข้าม (ยังไม่ตัด)',
+        confirmButtonColor: '#059669',
+        denyButtonColor: '#475569',
+        confirmButtonText: alreadyCut
+          ? '<i class="fa-solid fa-file-excel mr-1"></i> ดาวน์โหลดไฟล์ .xls ตามยอดจ่ายจริง'
+          : '<i class="fa-solid fa-check-double mr-1"></i> ยืนยันจ่ายของ + โหลดไฟล์ .xls (ตัดชมพูนุท)',
+        denyButtonText: '<i class="fa-solid fa-download mr-1"></i> โหลดเฉพาะ .xls (ยังไม่ตัดคลังเว็บ)',
+        cancelButtonText: 'ยกเลิก',
         preConfirm: () => {
-          const lines = [];
-          document.querySelectorAll('.xls-disp-qty').forEach(inp => {
-            const q = Number(inp.value) || 0;
-            if (q > 0) lines.push({ itemId: inp.dataset.itemid, qty: q });
-          });
-          if (!lines.length) {
-            Swal.showValidationMessage('กรุณาระบุจำนวนจ่ายจริงอย่างน้อย 1 รายการ (หรือกด "ข้าม")');
+          const d = readModalData();
+          if (!d.xlsItems.length) {
+            Swal.showValidationMessage('กรุณาระบุจำนวนจ่ายจริงมากกว่า 0 อย่างน้อย 1 รายการ');
             return false;
           }
-          return lines;
+          modalChoice = alreadyCut ? 'xls_only' : 'cut_and_xls';
+          modalData = d;
+          return true;
+        },
+        preDeny: () => {
+          const d = readModalData();
+          if (!d.xlsItems.length) {
+            Swal.showValidationMessage('กรุณาระบุจำนวนจ่ายจริงมากกว่า 0 อย่างน้อย 1 รายการ');
+            return false;
+          }
+          modalChoice = 'xls_only';
+          modalData = d;
+          return true;
         }
       });
 
-      if (!res.isConfirmed || !res.value) return;
-      showLoader();
-      try {
-        const out = await gasCall('stockDispense', [{
-          unitCode: info.unitCode || unitCode,
-          lines: res.value,
-          reqRow: rowIndex,
-          note: 'ตัดสต็อกตอนโหลด .xls',
-          allowPartial: true,
-          markReady: true
-        }]);
-        hideLoader();
-        if (!out || !out.success) {
-          return Swal.fire('ตัดสต็อกไม่สำเร็จ', (out && out.error) || 'เกิดข้อผิดพลาด', 'error');
+      if ((!res.isConfirmed && !res.isDenied) || !modalData) return;
+
+      if (modalChoice === 'xls_only') {
+        XlsWriter.downloadClientOrder(modalData.xlsItems, docData.unitCode, docData.xlsDateStr || docData.dateText);
+        return;
+      }
+
+      // ตัดสต็อกในคลังเว็บ + เปลี่ยนสถานะเป็น "จัดของแล้ว" + ดาวน์โหลดไฟล์ .xls ตามยอดจ่ายจริง
+      if (modalData.stockLines.length > 0) {
+        showLoader();
+        try {
+          const out = await gasCall('stockDispense', [{
+            unitCode: (stockInfo && stockInfo.unitCode) || docData.unitCode || unitCode,
+            lines: modalData.stockLines,
+            reqRow: rowIndex,
+            note: 'ตัดสต็อกและสร้างไฟล์ .xls จากเมนูจ่ายของ',
+            allowPartial: true,
+            markReady: true
+          }]);
+          hideLoader();
+          if (!out || !out.success) {
+            return Swal.fire('ตัดสต็อกไม่สำเร็จ', (out && out.error) || 'เกิดข้อผิดพลาด', 'error');
+          }
+          XlsWriter.downloadClientOrder(modalData.xlsItems, docData.unitCode, docData.xlsDateStr || docData.dateText);
+          if (window.STK && STK._ && STK._.S) { STK._.S.board = null; STK._.S.openReq = undefined; }
+          await Swal.fire({
+            icon: 'success',
+            title: 'ตัดสต็อกและดาวน์โหลดไฟล์ .xls เรียบร้อย',
+            html: `รหัสชุด <b>${escH(out.batch)}</b> · เปลี่ยนสถานะเป็น <b>"จัดของแล้ว"</b> และสร้างไฟล์ .xls ตามยอดจ่ายจริงแล้ว`,
+            timer: 2400,
+            showConfirmButton: false
+          });
+          loadAdminData('req');
+        } catch (err) {
+          hideLoader();
+          Swal.fire('ตัดสต็อกไม่สำเร็จ', err.message || String(err), 'error');
         }
-        await Swal.fire({
-          icon: 'success',
-          title: 'ตัดสต็อกเรียบร้อยแล้ว',
-          html: `รหัสชุด <b>${escH(out.batch)}</b> · เปลี่ยนสถานะเป็น <b>"จัดของแล้ว"</b> แล้ว`,
-          timer: 2200,
-          showConfirmButton: false
-        });
-        loadAdminData('requisition');
-      } catch (err) {
-        hideLoader();
-        Swal.fire('ตัดสต็อกไม่สำเร็จ', err.message || String(err), 'error');
+      } else {
+        XlsWriter.downloadClientOrder(modalData.xlsItems, docData.unitCode, docData.xlsDateStr || docData.dateText);
       }
     }
 
@@ -1344,10 +1637,7 @@ function esc(s) {
             let fileLink = adminFileUrl ? dlBtn(adminFileUrl, 'ดาวน์โหลด Excel', 'fa-file-arrow-down') : '<span class="text-gray-400">ยังไม่มีไฟล์</span>';
             let pdfLink = '<span class="text-gray-400">-</span>';
             if (item.hasItems) {
-              pdfLink = `<div class="inline-flex items-center gap-1.5">` +
-                `<button type="button" onclick="openReqPrint(${item.rowIndex}, '${esc(code)}', '${esc(name)}', '${esc(item.date)}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 shadow-sm transition"><i class="fa-solid fa-print"></i> ใบเบิก</button>` +
-                `<button type="button" onclick="downloadReqXls(${item.rowIndex}, '${esc(code)}', '${esc(name)}', '${esc(item.date)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1 shadow-sm transition" title="ดาวน์โหลดไฟล์ .xls"><i class="fa-solid fa-file-excel"></i> .xls</button>` +
-                `</div>`;
+              pdfLink = `<button type="button" onclick="openReqPrint(${item.rowIndex}, '${esc(code)}', '${esc(name)}', '${esc(item.date)}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 shadow-sm transition"><i class="fa-solid fa-print"></i> ใบเบิก</button>`;
             } else if (item.pdfFile) {
               pdfLink = dlBtn(item.pdfFile, 'ใบเบิก', 'fa-file-pdf');
             }
@@ -1450,7 +1740,7 @@ function esc(s) {
           const hasOnlineItems = (row.hasItems !== undefined) ? row.hasItems : (!!d[8] || !d[2]);
           let xlsBtn = '';
           if (hasOnlineItems) {
-            xlsBtn = `<button type="button" onclick="downloadReqXls(${row.rowIndex}, '${esc(d[0])}', '${esc(d[1])}', '${esc(d[3])}', true)" class="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-medium inline-flex items-center gap-1 transition" title="ดาวน์โหลดไฟล์ .xls (CPN)"><i class="fa-solid fa-file-excel"></i> .xls</button>`;
+            xlsBtn = `<button type="button" onclick="openAdminDispenseModal(${row.rowIndex}, '${esc(d[0])}', '${esc(d[1])}', '${esc(d[3])}')" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium inline-flex items-center gap-1 shadow-sm transition" title="ปรับยอดจ่ายจริง ตัดสต็อก และดาวน์โหลดไฟล์ .xls สำหรับชมพูนุท"><i class="fa-solid fa-boxes-packing"></i> จ่ายของ / .xls</button>`;
           } else if (d[2]) {
             xlsBtn = `<a href="${userFileDirect}" class="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-medium inline-flex items-center gap-1 transition"><i class="fa-solid fa-file-excel"></i> Excel</a>`;
           }
