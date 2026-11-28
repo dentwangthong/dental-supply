@@ -233,7 +233,7 @@
     var el = $('stkBanner');
     if (!el || !S.openReq) return;
     var n = S.openReq.filter(function (r) { return r.shouldCut; }).length;
-    if (n > 0) el.innerHTML = '<div class="mb-3 p-3 rounded-lg bg-yellow-50 border border-yellow-200 text-sm text-yellow-800 flex flex-wrap items-center justify-between gap-2"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>มีใบเบิกที่จัดของแล้วแต่ยังไม่ตัดสต็อก ' + n + ' รายการ</span><button type="button" onclick="if(typeof loadAdminData===\'function\')loadAdminData(\'req\');else STK.go(\'disp\')" class="' + BTN + 'bg-yellow-500 text-white hover:bg-yellow-600">ไปที่เมนูจ่ายของ (เบิก)</button></div>';
+    if (n > 0) el.innerHTML = '<div class="mb-3 p-3 rounded-lg bg-yellow-50 border border-yellow-200 text-sm text-yellow-800 flex flex-wrap items-center justify-between gap-2"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>มีใบเบิกที่จัดของแล้วแต่ยังไม่ตัดสต็อก ' + n + ' รายการ</span><button type="button" onclick="STK.go(\'disp\')" class="' + BTN + 'bg-yellow-500 text-white hover:bg-yellow-600">ไปหน้าจ่ายออก &amp; โหลด .xls</button></div>';
   }
   STK.showExpiry = function () {
     var rows = S.board.expLots;
@@ -947,7 +947,7 @@
   // ---------- จ่ายออก ----------
   async function renderDisp(pre) {
     await Promise.all([loadUnits(), loadHist(true), loadOpenReq(true)]);
-    S.d = { unitCode: S.d.unitCode || '', reqRow: 0, lines: [], preview: null, note: '', info: '' };
+    S.d = { unitCode: S.d.unitCode || '', reqRow: 0, reqDate: '', unmapped: [], lines: [], preview: null, note: '', info: '' };
     pre = pre || {};
     if (pre.item) S.d.lines = [{ itemId: pre.item, qty: '' }];
     drawDisp();
@@ -955,6 +955,45 @@
   }
   async function loadHist() { S.hist = (await call('stockGetDispenseHistory')) || []; }
   async function loadOpenReq() { S.openReq = await call('stockGetOpenRequisitions'); }
+
+  function buildDispXlsItems(lines, unmappedList) {
+    var xlsItems = [];
+    var missingCpn = [];
+    (lines || []).forEach(function (l) {
+      var q = Number(l.qty) || 0;
+      if (!(q > 0)) return;
+      var it = S.byId[l.itemId];
+      var cpn = String((it && it.cpn) || l.cpn || '').trim().toUpperCase();
+      if (cpn === 'DN00353') cpn = 'DT00228';
+      if (!cpn) {
+        missingCpn.push((it && it.name) || l.name || l.itemId);
+        return;
+      }
+      xlsItems.push({
+        ProductID: cpn,
+        ProductName: (it && it.name) || l.name || cpn,
+        MediUnitName: (it && it.unit) || '',
+        PackName: (it && it.pack) || '',
+        ToOrder: q
+      });
+    });
+    (unmappedList || []).forEach(function (u) {
+      var q = Number(u.qty) || 0;
+      var cpn = String(u.cpn || '').trim().toUpperCase();
+      if (cpn === 'DN00353') cpn = 'DT00228';
+      if (q > 0 && cpn) {
+        xlsItems.push({ ProductID: cpn, ProductName: u.name || cpn, ToOrder: q });
+      }
+    });
+    return { items: xlsItems, missingCpn: missingCpn };
+  }
+
+  function normalizeHistDateForXls(timeStr) {
+    var s = String(timeStr || '').trim();
+    var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (mIso) return mIso[3] + '/' + mIso[2] + '/' + mIso[1];
+    return s || new Date();
+  }
 
   function drawDisp() {
     var hosp = S.board.cfg.HOSPITAL_CODE;
@@ -966,27 +1005,33 @@
       return '<option value="' + r.row + '"' + (S.d.reqRow === r.row ? ' selected' : '') + '>' + (r.shouldCut ? '★ ' : '') + 'แถว ' + r.row + ' · ' + esc(r.unitName) + ' · ' + esc(r.date) + ' · ' + esc(r.status) + (r.hasItems ? '' : ' (ไฟล์ Excel)') + '</option>';
     }).join('');
     var histRows = (S.hist || []).map(function (h) {
-      return '<tr class="border-t ' + (h.reversed ? 'text-gray-400 line-through' : '') + '"><td class="p-2 text-xs whitespace-nowrap">' + esc(h.time) + '</td><td class="p-2 text-xs">' + esc(h.kind) + '</td><td class="p-2">' + esc(h.unitName) + '</td><td class="p-2 text-xs">' + h.lines.map(function (l) { return esc(l.name) + ' x' + nf(l.qty); }).join('<br>') + '</td>' +
-        '<td class="p-2">' + (h.reversed ? '<span class="text-xs">ยกเลิกแล้ว</span>' : '<button type="button" onclick="STK.reverse(\'' + esc(h.batch) + '\')" class="text-xs text-red-600 underline">ยกเลิก (คืนยอด)</button>') + '</td></tr>';
+      var actHtml = h.reversed
+        ? '<span class="text-xs">ยกเลิกแล้ว</span>'
+        : '<div class="inline-flex items-center gap-2 whitespace-nowrap">' +
+            '<button type="button" onclick="STK.exportBatchXls(\'' + esc(h.batch) + '\')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-medium"><i class="fa-solid fa-file-excel mr-1"></i>โหลด .xls</button>' +
+            '<button type="button" onclick="STK.reverse(\'' + esc(h.batch) + '\')" class="text-xs text-red-600 underline">ยกเลิก (คืนยอด)</button>' +
+          '</div>';
+      return '<tr class="border-t ' + (h.reversed ? 'text-gray-400 line-through' : '') + '"><td class="p-2 text-xs whitespace-nowrap">' + esc(h.time) + '</td><td class="p-2 text-xs whitespace-nowrap">' + esc(h.kind) + '</td><td class="p-2">' + esc(h.unitName) + '</td><td class="p-2 text-xs">' + h.lines.map(function (l) { return esc(l.name) + ' x' + nf(l.qty); }).join('<br>') + '</td>' +
+        '<td class="p-2 text-right">' + actHtml + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="p-3 text-center text-gray-400">ยังไม่มีประวัติการจ่าย</td></tr>';
 
-    body('<div class="max-w-4xl">' +
-      '<div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 flex flex-wrap items-center justify-between gap-2">' +
-        '<div><i class="fa-solid fa-circle-info mr-1.5 text-emerald-600"></i><b>สำหรับใบเบิกของ รพ.สต.:</b> แนะนำให้กดปุ่ม <b>"จ่ายของ / .xls"</b> ที่หน้าเมนูจ่ายของ (เบิก) เพื่อปรับยอดจ่ายจริง ตัดสต็อก และโหลดไฟล์ .xls ไปตัดยอดในชมพูนุทในขั้นตอนเดียว</div>' +
-        '<button type="button" onclick="if(typeof loadAdminData===\'function\')loadAdminData(\'req\')" class="' + BTN + 'bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-medium">ไปเมนูจ่ายของ (เบิก)</button>' +
-      '</div>' +
-      '<h3 class="text-lg font-medium mb-3"><i class="fa-solid fa-truck-ramp-box text-amber-500 mr-2"></i>จ่ายวัสดุออกจากคลัง (จ่ายภายใน รพ. / ประวัติการจ่าย)</h3>' +
+    body('<div class="max-w-5xl">' +
+      '<h3 class="text-lg font-medium mb-3"><i class="fa-solid fa-truck-ramp-box text-amber-500 mr-2"></i>จ่ายวัสดุออกจากคลัง &amp; สร้างไฟล์ตัดยอดชมพูนุท (.xls)</h3>' +
       '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">' +
       '<div><label class="text-xs text-gray-500">ใบเบิกที่รอตัดสต็อก (★ = จัดของแล้ว)</label><select id="dReq" onchange="STK.dispReq()" class="' + INPUT + '">' + reqOpts + '</select></div>' +
       '<div><label class="text-xs text-gray-500">หน่วยบริการที่รับ</label><select id="dUnit" class="' + INPUT + '">' + unitOpts + '</select></div></div>' +
       '<div id="dInfo" class="text-sm mb-2">' + S.d.info + '</div>' +
-      '<table class="w-full text-sm border-collapse mb-2"><thead class="bg-gray-100"><tr><th class="' + TH + '">วัสดุ</th><th class="' + TH + '" style="width:110px">จำนวนจ่ายจริง</th><th class="' + TH + '" style="width:40px"></th></tr></thead><tbody id="dLines"></tbody></table>' +
-      '<div class="flex flex-wrap gap-2 mb-3"><button type="button" onclick="STK.addLine()" class="' + BTN + 'bg-gray-100 hover:bg-gray-200"><i class="fa-solid fa-plus mr-1"></i>เพิ่มรายการ</button>' +
-      '<button type="button" onclick="STK.previewDisp()" class="' + BTN + 'bg-blue-100 text-blue-700 hover:bg-blue-200">ดูแผนตัดล็อต</button>' +
-      '<button type="button" id="dBtn" onclick="STK.doDispense()" class="' + BTN + 'bg-amber-500 text-white hover:bg-amber-600"><i class="fa-solid fa-check mr-1"></i>ยืนยันตัดสต็อก</button></div>' +
+      '<table class="w-full text-sm border-collapse mb-2"><thead class="bg-gray-100"><tr><th class="' + TH + '">วัสดุ</th><th class="' + TH + '" style="width:125px">จำนวนจ่ายจริง</th><th class="' + TH + '" style="width:40px"></th></tr></thead><tbody id="dLines"></tbody></table>' +
+      '<div class="flex flex-wrap items-center gap-2 mb-3">' +
+        '<button type="button" onclick="STK.addLine()" class="' + BTN + 'bg-gray-100 hover:bg-gray-200"><i class="fa-solid fa-plus mr-1"></i>เพิ่มรายการ</button>' +
+        '<button type="button" onclick="STK.previewDisp()" class="' + BTN + 'bg-blue-100 text-blue-700 hover:bg-blue-200">ดูแผนตัดล็อต</button>' +
+        '<button type="button" id="dBtnXls" onclick="STK.doDispense(true)" class="' + BTN + 'bg-emerald-600 text-white hover:bg-emerald-700 font-medium shadow-sm"><i class="fa-solid fa-file-excel mr-1.5"></i>ยืนยันตัดสต็อก + โหลดไฟล์ .xls (ชมพูนุท)</button>' +
+        '<button type="button" id="dBtn" onclick="STK.doDispense(false)" class="' + BTN + 'bg-amber-500 text-white hover:bg-amber-600"><i class="fa-solid fa-check mr-1"></i>ยืนยันตัดสต็อกอย่างเดียว</button>' +
+        '<button type="button" onclick="STK.exportDispXls()" class="' + BTN + 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200"><i class="fa-solid fa-download mr-1"></i>โหลดเฉพาะ .xls</button>' +
+      '</div>' +
       '<input id="dNote" placeholder="หมายเหตุ (ถ้ามี)" value="' + esc(S.d.note) + '" class="' + INPUT + ' mb-3">' +
       '<div id="dPreview" class="mb-6"></div>' +
-      '<h4 class="font-medium text-sm mb-1">ประวัติการจ่ายล่าสุด</h4><div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead class="bg-gray-100"><tr>' + ['เวลา', 'ประเภท', 'หน่วยบริการ', 'รายการ', ''].map(function (x) { return '<th class="' + TH + '">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + histRows + '</tbody></table></div></div>');
+      '<h4 class="font-medium text-sm mb-1">ประวัติการจ่ายล่าสุด (กด "โหลด .xls" ซ้ำได้ทุกชุด)</h4><div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead class="bg-gray-100"><tr>' + ['เวลา', 'ประเภท', 'หน่วยบริการ', 'รายการ', ''].map(function (x) { return '<th class="' + TH + '">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + histRows + '</tbody></table></div></div>');
     drawLines();
   }
   function drawLines() {
@@ -994,7 +1039,7 @@
     $('dLines').innerHTML = S.d.lines.map(function (l, i) {
       var it = S.byId[l.itemId];
       return '<tr class="border-t dl"><td class="p-1"><input class="dl-item ' + INPUT + '" list="stkItems" value="' + esc(it ? itemLabel(it) : '') + '" placeholder="พิมพ์ชื่อหรือรหัสวัสดุ">' +
-        (it ? '<div class="text-[11px] text-gray-400">ใช้ได้ ' + nf(it.usable) + ' ' + esc(it.unit) + '</div>' : '') + '</td>' +
+        (it ? '<div class="text-[11px] text-gray-400">ใช้ได้ ' + nf(it.usable) + ' ' + esc(it.unit) + (it.cpn ? ' · CPN: ' + esc(it.cpn) : ' · <span class="text-amber-600">ไม่มีรหัส CPN</span>') + '</div>' : '') + '</td>' +
         '<td class="p-1"><input class="dl-qty ' + INPUT + '" type="number" min="0" step="any" value="' + esc(l.qty) + '"></td>' +
         '<td class="p-1 text-center"><button type="button" onclick="STK.delLine(' + i + ')" class="text-red-500" aria-label="ลบรายการ"><i class="fa-solid fa-xmark"></i></button></td></tr>';
     }).join('');
@@ -1016,14 +1061,17 @@
   STK.dispReq = async function () {
     var row = Number($('dReq').value);
     S.d.reqRow = row;
-    if (!row) { S.d.info = ''; S.d.lines = []; S.d.preview = null; drawDisp(); return; }
+    if (!row) { S.d.info = ''; S.d.reqDate = ''; S.d.unmapped = []; S.d.lines = []; S.d.preview = null; drawDisp(); return; }
+    var reqMeta = (S.openReq || []).filter(function (x) { return Number(x.row) === row; })[0];
     var r = await call('stockGetRequisitionLines', row);
     if (!r) return;
     S.d.unitCode = r.unitCode;
+    S.d.reqDate = r.date || (reqMeta && reqMeta.date) || '';
+    S.d.unmapped = r.unmapped || [];
     S.d.lines = r.lines.map(function (l) { return { itemId: l.itemId, qty: l.qty }; });
-    var info = '<div class="p-2 rounded-lg bg-blue-50 text-blue-800">ใบเบิกแถว ' + row + ' · ' + esc(r.unitName) + ' · สถานะ ' + esc(r.status) + '</div>';
+    var info = '<div class="p-2 rounded-lg bg-blue-50 text-blue-800">ใบเบิกแถว ' + row + ' · ' + esc(r.unitName) + ' · สถานะ ' + esc(r.status) + ' <span class="text-xs text-blue-600">(เมื่อกดตัดสต็อก สถานะจะเปลี่ยนเป็น "จัดของแล้ว" ให้อัตโนมัติ)</span></div>';
     if (!r.hasItems) info += '<div class="p-2 mt-1 rounded-lg bg-yellow-50 text-yellow-800">ใบเบิกนี้ส่งด้วยไฟล์ Excel ระบบอ่านรายการให้ไม่ได้ ' + (r.file ? '<a href="' + esc(r.file) + '" target="_blank" rel="noopener" class="underline">เปิดไฟล์</a> แล้ว' : '') + 'กรอกรายการที่จ่ายจริงด้านล่าง</div>';
-    if (r.unmapped.length) info += '<div class="p-2 mt-1 rounded-lg bg-red-50 text-red-700">ไม่พบรหัส CPN ในฐานข้อมูล (ไม่ถูกตัดสต็อก): ' + r.unmapped.map(function (u) { return esc(u.cpn + ' ' + u.name + ' x' + u.qty); }).join(', ') + '</div>';
+    if (r.unmapped.length) info += '<div class="p-2 mt-1 rounded-lg bg-amber-50 text-amber-800">ไม่พบในฐานข้อมูลเว็บ (ไม่ถูกตัดสต็อกเว็บ แต่จะรวมในไฟล์ .xls ให้): ' + r.unmapped.map(function (u) { return esc(u.cpn + ' ' + u.name + ' x' + u.qty); }).join(', ') + '</div>';
     S.d.info = info;
     S.d.preview = r.preview;
     drawDisp();
@@ -1062,27 +1110,90 @@
     var plan = await call('stockPreviewDispense', lines);
     if (plan) renderPreview(plan);
   };
-  STK.doDispense = async function () {
+  STK.exportDispXls = function () {
+    if (typeof XlsWriter === 'undefined' || !XlsWriter.downloadClientOrder) {
+      return fail('ไม่พบโมดูล XlsWriter (กรุณารีเฟรชหน้าเว็บ)');
+    }
     var lines = collectDispense();
     if (!lines) return;
-    $('dBtn').disabled = true;
-    var payload = { unitCode: S.d.unitCode, lines: lines, reqRow: S.d.reqRow || 0, note: S.d.note };
+    var built = buildDispXlsItems(lines, S.d.unmapped);
+    if (!built.items.length) {
+      return fail('รายการที่เลือกยังไม่มีรหัส CPN จึงออกไฟล์ .xls ไม่ได้: ' + built.missingCpn.join(', '));
+    }
+    var fname = XlsWriter.downloadClientOrder(built.items, S.d.unitCode, S.d.reqDate || new Date());
+    var msg = 'ดาวน์โหลดไฟล์ ' + fname + ' (' + built.items.length + ' รายการ) แล้ว';
+    if (built.missingCpn.length) msg += ' · ข้ามรายการไม่มีรหัส CPN: ' + built.missingCpn.join(', ');
+    toast(msg);
+  };
+  STK.exportBatchXls = function (batch) {
+    if (typeof XlsWriter === 'undefined' || !XlsWriter.downloadClientOrder) {
+      return fail('ไม่พบโมดูล XlsWriter (กรุณารีเฟรชหน้าเว็บ)');
+    }
+    var h = (S.hist || []).filter(function (x) { return x.batch === batch; })[0];
+    if (!h) return fail('ไม่พบข้อมูลชุดจ่าย ' + batch);
+    var unitCode = h.unitCode || '';
+    if (!unitCode && h.unitName) {
+      var uMatch = (S.units || []).filter(function (u) { return u.name === h.unitName; })[0];
+      if (uMatch) unitCode = uMatch.code;
+    }
+    var built = buildDispXlsItems(h.lines, []);
+    if (!built.items.length) {
+      return fail('รายการในชุดจ่ายนี้ไม่มีรหัส CPN จึงออกไฟล์ .xls ไม่ได้');
+    }
+    var fname = XlsWriter.downloadClientOrder(built.items, unitCode, normalizeHistDateForXls(h.time));
+    toast('ดาวน์โหลดไฟล์ ' + fname + ' แล้ว');
+  };
+  STK.doDispense = async function (andXls) {
+    var lines = collectDispense();
+    if (!lines) return;
+    if (andXls) {
+      if (typeof XlsWriter === 'undefined' || !XlsWriter.downloadClientOrder) {
+        return fail('ไม่พบโมดูล XlsWriter (กรุณารีเฟรชหน้าเว็บ)');
+      }
+      var preCheck = buildDispXlsItems(lines, S.d.unmapped);
+      if (!preCheck.items.length) {
+        return fail('รายการที่เลือกไม่มีรหัส CPN สำหรับออกไฟล์ .xls (หากจ่ายใช้ภายใน กดปุ่ม "ยืนยันตัดสต็อกอย่างเดียว")');
+      }
+    }
+    var usedUnitCode = S.d.unitCode;
+    var usedDate = S.d.reqDate || new Date();
+    var usedUnmapped = (S.d.unmapped || []).slice();
+    if ($('dBtn')) $('dBtn').disabled = true;
+    if ($('dBtnXls')) $('dBtnXls').disabled = true;
+    var payload = { unitCode: S.d.unitCode, lines: lines, reqRow: S.d.reqRow || 0, note: S.d.note, markReady: !!(S.d.reqRow) };
     var r = await call('stockDispense', payload);
     if ($('dBtn')) $('dBtn').disabled = false;
+    if ($('dBtnXls')) $('dBtnXls').disabled = false;
     if (!r) return;
     if (!r.success && r.needPartial) {
       renderPreview(r.plan);
       var short = r.plan.filter(function (x) { return x.short > 0; }).map(function (x) { return esc(x.name) + ' ขาด ' + nf(x.short); }).join('<br>');
-      var c = await Swal.fire({ icon: 'warning', title: 'สต็อกไม่พอ', html: '<div class="text-left text-sm">' + short + '</div><p class="mt-2 text-sm">ต้องการตัดเท่าที่มีหรือไม่</p>', showCancelButton: true, confirmButtonText: 'ตัดเท่าที่มี', cancelButtonText: 'ยกเลิก' });
+      var c = await Swal.fire({ icon: 'warning', title: 'สต็อกไม่พอ', html: '<div class="text-left text-sm">' + short + '</div><p class="mt-2 text-sm">ต้องการตัดเท่าที่มีหรือไม่' + (andXls ? ' (ไฟล์ .xls จะออกตามยอดที่ตัดได้จริง)' : '') + '</p>', showCancelButton: true, confirmButtonText: 'ตัดเท่าที่มี', cancelButtonText: 'ยกเลิก' });
       if (!c.isConfirmed) return;
       payload.allowPartial = true;
       r = await call('stockDispense', payload);
       if (!r) return;
     }
     if (!r.success) return fail(r.error);
+
+    var xlsMsg = '';
+    if (andXls) {
+      var actualLines = Array.isArray(r.plan) && r.plan.length
+        ? r.plan.map(function (p) {
+            var cutQty = (p.allocs || []).reduce(function (s, a) { return s + (Number(a.qty) || 0); }, 0);
+            return { itemId: p.itemId, name: p.name, qty: Math.round(cutQty * 10000) / 10000 };
+          })
+        : lines;
+      var built = buildDispXlsItems(actualLines, usedUnmapped);
+      if (built.items.length) {
+        var fname = XlsWriter.downloadClientOrder(built.items, usedUnitCode, usedDate);
+        xlsMsg = ' และดาวน์โหลด ' + fname;
+      }
+    }
+
     S.board = null; S.openReq = undefined;
-    await toast('ตัดสต็อกแล้ว');
-    S.d = { unitCode: '', reqRow: 0, lines: [], preview: null, note: '', info: '' };
+    await toast('ตัดสต็อก' + xlsMsg + ' เรียบร้อย');
+    S.d = { unitCode: '', reqRow: 0, reqDate: '', unmapped: [], lines: [], preview: null, note: '', info: '' };
     await loadBoard(true);
     STK.go('disp');
   };
