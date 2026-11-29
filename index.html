@@ -211,6 +211,35 @@
     </div>
   </div>
 
+  <!-- หน้าต่างค้นหาหน่วยบริการด่วน (เปิดด้วยการกด Spacebar หรือปุ่มค้นหาหน่วย) -->
+  <div id="unitLookupBackdrop" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-50 flex items-start justify-center pt-[10vh] px-4" onclick="if(event.target===this)closeUnitPicker()">
+    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-3.5 border-b border-slate-100 bg-slate-50/80">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2 text-sm font-bold text-slate-800">
+            <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 inline-flex items-center justify-center"><i class="fa-solid fa-hospital-user text-xs"></i></span>
+            <span>ค้นหาและเลือกหน่วยบริการ</span>
+            <span id="unitLookupCount" class="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">0 แห่ง</span>
+          </div>
+          <button type="button" onclick="closeUnitPicker()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center text-xs" title="ปิด (Esc)">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-blue-500 text-sm"></i>
+          <input type="text" id="unitLookupInput" oninput="onUnitLookupInput()" onkeydown="handleUnitLookupKey(event)"
+            placeholder="พิมพ์ชื่อหน่วย เช่น ดินทอง, ชัยนาม, วังทอง หรือรหัส 5 หลัก..."
+            class="w-full border border-blue-300 bg-white rounded-xl pl-10 pr-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1.5 px-1">
+          <span><kbd class="px-1.5 py-0.5 bg-white border rounded text-slate-600 font-mono">↑</kbd> <kbd class="px-1.5 py-0.5 bg-white border rounded text-slate-600 font-mono">↓</kbd> เลื่อนรายการ · <kbd class="px-1.5 py-0.5 bg-white border rounded text-slate-600 font-mono">Enter</kbd> เลือกหน่วย</span>
+          <span><kbd class="px-1.5 py-0.5 bg-white border rounded text-slate-600 font-mono">Esc</kbd> ปิดหน้าต่าง</span>
+        </div>
+      </div>
+      <div id="unitLookupList" class="max-h-[52vh] overflow-y-auto divide-y divide-slate-100 custom-scrollbar"></div>
+    </div>
+  </div>
+
   <main id="mainContainer" class="max-w-6xl mx-auto pt-6 px-4 sm:px-6 transition-all duration-300">
     <!-- 1. ส่งเบิกวัสดุ -->
     <div id="reqTab" class="tab-content glass-card p-6">
@@ -221,7 +250,7 @@
           </div>
           <div>
             <h2 class="text-lg font-semibold text-slate-800 leading-tight">ฟอร์มส่งเบิกวัสดุทันตกรรม</h2>
-            <p class="text-xs text-slate-400">กรอกรหัสหน่วยบริการ 5 หลัก เพื่อโหลดรายการโปรดและข้อมูลผู้ลงนามอัตโนมัติ</p>
+            <p class="text-xs text-slate-400">กรอกรหัสหน่วยบริการ 5 หลัก หรือกด <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-600 font-mono text-[11px]">Spacebar</kbd> ในช่องรหัสเพื่อค้นหาชื่อหน่วยบริการ</p>
           </div>
         </div>
       </div>
@@ -235,12 +264,28 @@
       <form id="reqForm" onsubmit="submitReq(event)">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-4 rounded-xl bg-slate-50/80 border border-slate-200/70">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1"><i class="fa-solid fa-hospital-user text-blue-500 mr-1"></i>รหัสหน่วยบริการ (5 หลัก)</label>
-            <input type="text" id="reqUnitCode" oninput="checkUnit('reqUnitCode', 'reqUnitName')" class="w-full border border-slate-200 bg-white rounded-xl px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="เช่น 07595" required>
+            <label class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1">
+              <span><i class="fa-solid fa-hospital-user text-blue-500 mr-1"></i>รหัสหน่วยบริการ (5 หลัก)</span>
+              <span class="text-[11px] font-normal text-blue-600">กด <kbd class="px-1 py-0.2 bg-white border border-blue-200 rounded font-mono text-[10px]">Spacebar</kbd> ค้นหาชื่อหน่วย</span>
+            </label>
+            <div class="flex gap-2">
+              <input type="text" id="reqUnitCode"
+                onkeydown="handleUnitSpacebar(event, 'reqUnitCode', 'reqUnitName')"
+                oninput="checkUnit('reqUnitCode', 'reqUnitName')"
+                class="w-full border border-slate-200 bg-white rounded-xl px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-300"
+                placeholder="เช่น 07595 หรือกด Spacebar ค้นหา..." required>
+              <button type="button" onclick="openUnitPicker('reqUnitCode', 'reqUnitName')"
+                class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold whitespace-nowrap transition"
+                title="ค้นหารายชื่อหน่วยบริการ (Spacebar)">
+                <i class="fa-solid fa-magnifying-glass mr-1"></i>ค้นหาหน่วย
+              </button>
+            </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1"><i class="fa-solid fa-building text-slate-400 mr-1"></i>ชื่อหน่วยเบิก</label>
-            <input type="text" id="reqUnitName" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm bg-slate-100/80 text-slate-600 font-medium" placeholder="แสดงชื่อหน่วยอัตโนมัติ" readonly required>
+            <label class="block text-xs font-semibold text-slate-600 mb-1"><i class="fa-solid fa-building text-slate-400 mr-1"></i>ชื่อหน่วยเบิก (คลิกเพื่อเลือกได้)</label>
+            <input type="text" id="reqUnitName" onclick="openUnitPicker('reqUnitCode', 'reqUnitName')"
+              class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm bg-slate-100/80 hover:bg-white text-slate-700 font-medium cursor-pointer transition"
+              placeholder="คลิกหรือกด Spacebar เพื่อเลือกชื่อหน่วยบริการ" readonly required>
           </div>
         </div>
 
@@ -384,15 +429,18 @@
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-4 rounded-xl bg-emerald-50/40 border border-emerald-100">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสหน่วยบริการ</label>
+          <label class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1">
+            <span>รหัสหน่วยบริการ</span>
+            <span class="text-[11px] font-normal text-emerald-700">กด Spacebar ค้นหาชื่อหน่วยได้</span>
+          </label>
           <div class="flex gap-2">
-            <input type="text" id="dlUnitCode" oninput="checkUnit('dlUnitCode', 'dlUnitName')" class="w-full border border-slate-200 bg-white rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="รหัสหน่วยบริการ 5 หลัก" required>
+            <input type="text" id="dlUnitCode" onkeydown="handleUnitSpacebar(event, 'dlUnitCode', 'dlUnitName')" oninput="checkUnit('dlUnitCode', 'dlUnitName')" class="w-full border border-slate-200 bg-white rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="รหัส 5 หลัก หรือกด Spacebar" required>
             <button type="button" onclick="searchMaterialFiles()" class="bg-emerald-600 text-white px-5 rounded-xl hover:bg-emerald-700 transition shadow-sm font-medium text-sm whitespace-nowrap"><i class="fa-solid fa-magnifying-glass mr-1"></i>ค้นหา</button>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหน่วยเบิก</label>
-          <input type="text" id="dlUnitName" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm bg-slate-100/80 text-slate-600" readonly>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหน่วยเบิก (คลิกเลือกได้)</label>
+          <input type="text" id="dlUnitName" onclick="openUnitPicker('dlUnitCode', 'dlUnitName')" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm bg-slate-100/80 text-slate-600 cursor-pointer" placeholder="คลิกหรือกด Spacebar เพื่อเลือกหน่วย" readonly>
         </div>
       </div>
       <div id="downloadResultsContainer" class="mt-5 overflow-x-auto">
@@ -414,12 +462,15 @@
       <form id="repairForm" onsubmit="submitRepair(event)">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสหน่วยบริการ</label>
-            <input type="text" id="repUnitCode" oninput="checkUnit('repUnitCode', 'repUnitName')" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-200" placeholder="รหัสหน่วยบริการ 5 หลัก" required>
+            <label class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1">
+              <span>รหัสหน่วยบริการ</span>
+              <span class="text-[11px] font-normal text-pink-600">กด Spacebar ค้นหาชื่อหน่วยได้</span>
+            </label>
+            <input type="text" id="repUnitCode" onkeydown="handleUnitSpacebar(event, 'repUnitCode', 'repUnitName')" oninput="checkUnit('repUnitCode', 'repUnitName')" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-200" placeholder="รหัส 5 หลัก หรือกด Spacebar ค้นหาชื่อหน่วย" required>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหน่วยเบิก</label>
-            <input type="text" id="repUnitName" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm bg-slate-100/80 text-slate-600" readonly required>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหน่วยเบิก (คลิกเลือกได้)</label>
+            <input type="text" id="repUnitName" onclick="openUnitPicker('repUnitCode', 'repUnitName')" class="w-full border border-slate-200 rounded-xl px-4 py-2 text-sm bg-slate-100/80 text-slate-600 cursor-pointer" placeholder="คลิกหรือกด Spacebar เพื่อเลือกหน่วย" readonly required>
           </div>
         </div>
         <div class="mb-6">
@@ -574,6 +625,12 @@
 
     function checkUnit(inputId, outputId) {
       let rawCode = document.getElementById(inputId).value.trim();
+      // หากผู้ใช้พิมพ์ตัวอักษรภาษาไทยในช่องรหัส ให้เปิดหน้าต่างค้นหาชื่อหน่วยทันที
+      if (/[ก-๙]/.test(rawCode)) {
+        document.getElementById(inputId).value = '';
+        openUnitPicker(inputId, outputId, rawCode);
+        return;
+      }
       if (!rawCode) {
         document.getElementById(outputId).value = '';
         if (inputId === 'reqUnitCode') { resetFavorites(); resetStaff(); }
@@ -599,6 +656,157 @@
           resetStaff();
         }
       }
+    }
+
+    // --- ระบบกด Spacebar ค้นหาและเลือกหน่วยบริการ --- //
+    let unitPickerTarget = { codeId: 'reqUnitCode', nameId: 'reqUnitName' };
+    let unitLookupFiltered = [];
+    let unitLookupIdx = 0;
+
+    function getCleanUnitList() {
+      const byNorm = {};
+      Object.keys(unitData || {}).forEach(k => {
+        const raw = String(k || '').trim();
+        if (!raw) return;
+        const norm = (/^\d+$/.test(raw) && raw.length < 5) ? raw.padStart(5, '0') : raw;
+        if (norm === '00001' || norm === '00002') return; // ซ่อนบัญชีระบบ Admin
+        const name = String(unitData[k] || '').trim();
+        if (!name || /^admin\b/i.test(name)) return;
+        byNorm[norm] = {
+          code: norm,
+          name: name,
+          shortName: name.replace(/^โรงพยาบาลส่งเสริมสุขภาพตำบล/, 'รพ.สต.')
+        };
+      });
+      return Object.values(byNorm).sort((a, b) => a.code.localeCompare(b.code));
+    }
+
+    function handleUnitSpacebar(e, codeId, nameId) {
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        const cur = (document.getElementById(codeId)?.value || '').trim();
+        const initQ = (cur && !unitData[cur] && !unitData[cur.padStart(5, '0')]) ? cur : '';
+        openUnitPicker(codeId, nameId, initQ);
+      }
+    }
+
+    function openUnitPicker(codeId, nameId, initialQuery) {
+      if (editingRow && codeId === 'reqUnitCode') return; // โหมดแก้ไขใบเบิกเดิมล็อกรหัสหน่วยไว้
+      unitPickerTarget = { codeId: codeId || 'reqUnitCode', nameId: nameId || 'reqUnitName' };
+      const bd = document.getElementById('unitLookupBackdrop');
+      const inp = document.getElementById('unitLookupInput');
+      if (!bd || !inp) return;
+      bd.classList.remove('hidden');
+      inp.value = initialQuery || '';
+      unitLookupIdx = 0;
+
+      if (!Object.keys(unitData || {}).length) {
+        document.getElementById('unitLookupList').innerHTML =
+          '<p class="p-6 text-center text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดรายชื่อหน่วยบริการ...</p>';
+        gasCall('getUnits', []).then(d => {
+          unitData = d || {};
+          renderUnitLookupList();
+        }).catch(() => renderUnitLookupList());
+      } else {
+        renderUnitLookupList();
+      }
+      setTimeout(() => { inp.focus(); inp.select(); }, 20);
+    }
+
+    function closeUnitPicker(restoreFocus) {
+      const bd = document.getElementById('unitLookupBackdrop');
+      if (bd) bd.classList.add('hidden');
+      if (restoreFocus !== false) {
+        const el = document.getElementById(unitPickerTarget.codeId);
+        if (el) el.focus();
+      }
+    }
+
+    function onUnitLookupInput() {
+      unitLookupIdx = 0;
+      renderUnitLookupList();
+    }
+
+    function renderUnitLookupList() {
+      const listEl = document.getElementById('unitLookupList');
+      const cntEl = document.getElementById('unitLookupCount');
+      if (!listEl) return;
+      const q = (document.getElementById('unitLookupInput')?.value || '').trim().toLowerCase();
+      const all = getCleanUnitList();
+      unitLookupFiltered = all.filter(u => {
+        if (!q) return true;
+        return u.code.toLowerCase().includes(q) ||
+               u.name.toLowerCase().includes(q) ||
+               u.shortName.toLowerCase().includes(q);
+      });
+      if (cntEl) cntEl.textContent = `${unitLookupFiltered.length} แห่ง`;
+
+      if (!unitLookupFiltered.length) {
+        listEl.innerHTML = '<p class="p-8 text-center text-slate-400 text-sm">ไม่พบหน่วยบริการที่ตรงกับคำค้นหา</p>';
+        return;
+      }
+      if (unitLookupIdx >= unitLookupFiltered.length) unitLookupIdx = 0;
+
+      listEl.innerHTML = unitLookupFiltered.map((u, i) => {
+        const active = i === unitLookupIdx;
+        return `<button type="button" data-u-idx="${i}" onclick="pickUnitFromLookup(${i})"
+          onmouseenter="highlightUnitLookup(${i})"
+          class="w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 transition ${active ? 'bg-blue-50 text-blue-900' : 'hover:bg-slate-50 text-slate-700'}">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="px-2 py-0.5 rounded-md font-mono text-xs font-bold shrink-0 ${active ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}">${esc(u.code)}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${esc(u.shortName)}</div>
+              ${u.shortName !== u.name ? `<div class="text-[11px] text-slate-400 truncate">${esc(u.name)}</div>` : ''}
+            </div>
+          </div>
+          <span class="text-xs shrink-0 ${active ? 'text-blue-600 font-semibold' : 'text-slate-300'}">เลือก <i class="fa-solid fa-arrow-turn-down fa-rotate-90 ml-0.5"></i></span>
+        </button>`;
+      }).join('');
+
+      const activeRow = listEl.querySelector(`[data-u-idx="${unitLookupIdx}"]`);
+      if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+    }
+
+    function highlightUnitLookup(idx) {
+      unitLookupIdx = idx;
+      const listEl = document.getElementById('unitLookupList');
+      if (!listEl) return;
+      listEl.querySelectorAll('[data-u-idx]').forEach((btn, i) => {
+        const active = i === idx;
+        btn.className = `w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 transition ${active ? 'bg-blue-50 text-blue-900' : 'hover:bg-slate-50 text-slate-700'}`;
+      });
+    }
+
+    function handleUnitLookupKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeUnitPicker(true);
+        return;
+      }
+      if (!unitLookupFiltered.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        unitLookupIdx = (unitLookupIdx + 1) % unitLookupFiltered.length;
+        renderUnitLookupList();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        unitLookupIdx = (unitLookupIdx - 1 + unitLookupFiltered.length) % unitLookupFiltered.length;
+        renderUnitLookupList();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        pickUnitFromLookup(unitLookupIdx);
+      }
+    }
+
+    function pickUnitFromLookup(idx) {
+      const u = unitLookupFiltered[idx];
+      if (!u) return;
+      const codeEl = document.getElementById(unitPickerTarget.codeId);
+      if (codeEl) {
+        codeEl.value = u.code;
+        checkUnit(unitPickerTarget.codeId, unitPickerTarget.nameId);
+      }
+      closeUnitPicker(false);
     }
 
     function showLoader() { document.getElementById('loader').style.display = 'flex'; }

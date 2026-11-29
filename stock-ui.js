@@ -253,7 +253,7 @@
       var exp = l.days === null ? '-' : fd(l.expiry) + ' <span class="' + (l.days < 0 ? 'text-red-600' : (l.days <= Number(S.board.cfg.EXPIRY_DAYS) ? 'text-amber-600' : 'text-gray-400')) + ' text-xs">(' + (l.days < 0 ? 'หมดอายุแล้ว' : 'อีก ' + l.days + ' วัน') + ')</span>';
       return '<tr class="border-t"><td class="p-2 text-xs">' + esc(l.id) + '</td><td class="p-2">' + esc(l.lotNo || '-') + '</td><td class="p-2 text-xs font-mono">' + esc(l.pack || it.pack || '-') + '</td><td class="p-2">' + esc(l.brand || '-') + '<div class="text-[11px] text-gray-400">' + esc(l.company) + '</div></td><td class="p-2 whitespace-nowrap">' + exp + '</td>' +
         '<td class="p-2 text-right font-medium">' + nf(l.bal) + '</td><td class="p-2 text-right">' + nf(l.price) + '</td>' +
-        '<td class="p-2"><button type="button" onclick="STK.adjust(\'' + it.id + '\',\'' + l.id + '\')" class="text-xs text-blue-600 underline">ปรับยอด</button></td></tr>';
+        '<td class="p-2 whitespace-nowrap"><button type="button" onclick="STK.adjust(\'' + it.id + '\',\'' + l.id + '\',' + Number(l.bal || 0) + ')" class="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">แก้ไขยอด</button></td></tr>';
     }).join('') : '<tr><td colspan="8" class="p-3 text-center text-gray-400">ยังไม่มีล็อต</td></tr>';
     var hist = r.history.length ? r.history.map(function (h) {
       return '<tr class="border-t"><td class="p-2 text-xs whitespace-nowrap">' + esc(h.time) + '</td><td class="p-2">' + esc(h.type) + '</td><td class="p-2 text-xs">' + esc(h.lotId) + '</td><td class="p-2 text-right ' + (h.qty < 0 ? 'text-red-600' : 'text-green-600') + '">' + (h.qty > 0 ? '+' : '') + nf(h.qty) + '</td><td class="p-2 text-xs">' + esc(h.unit) + '</td><td class="p-2 text-xs">' + esc(h.note) + '</td></tr>';
@@ -267,15 +267,34 @@
       '<h4 class="font-medium text-sm mb-1">ประวัติล่าสุด</h4><div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead class="bg-gray-100"><tr>' + ['เวลา', 'ประเภท', 'ล็อต', 'จำนวน', 'หน่วยบริการ', 'หมายเหตุ'].map(function (x) { return '<th class="' + TH + '">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + hist + '</tbody></table></div>', true);
   };
 
-  STK.adjust = async function (itemId, lotId) {
+  STK.adjust = async function (itemId, lotId, curBal) {
+    var hasCur = typeof curBal === 'number' && !isNaN(curBal);
     var res = await Swal.fire({
-      title: 'ปรับยอดล็อต ' + lotId,
-      html: '<input id="adjD" type="number" step="any" class="swal2-input" placeholder="จำนวนที่ปรับ (+ เพิ่ม / - ลด)"><input id="adjN" type="text" class="swal2-input" placeholder="เหตุผล เช่น แตกหัก นับสต็อกพบต่าง">',
-      showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก',
+      title: 'แก้ไขยอดคงเหลือล็อต ' + lotId,
+      html: '<div class="text-left space-y-3 text-sm">' +
+        (hasCur
+          ? '<div class="p-2.5 rounded-lg bg-slate-100 text-slate-700">ยอดคงเหลือปัจจุบันในล็อต: <b class="text-blue-700 text-base">' + nf(curBal) + '</b></div>' +
+            '<div><label class="block text-xs font-semibold text-gray-600 mb-1">ระบุยอดคงเหลือใหม่ที่ถูกต้อง</label>' +
+            '<input id="adjTarget" type="number" min="0" step="any" value="' + curBal + '" class="' + INPUT + ' font-semibold text-blue-700"></div>'
+          : '<div><label class="block text-xs font-semibold text-gray-600 mb-1">จำนวนที่ปรับ (+ เพิ่ม / - ลด)</label>' +
+            '<input id="adjD" type="number" step="any" class="' + INPUT + '" placeholder="เช่น -2 หรือ +5"></div>') +
+        '<div><label class="block text-xs font-semibold text-gray-600 mb-1">เหตุผลการแก้ไข</label>' +
+        '<input id="adjN" type="text" class="' + INPUT + '" placeholder="เช่น แก้ไขรับเข้าผิด / จ่ายผิด / นับสต็อกจริง"></div>' +
+        '</div>',
+      showCancelButton: true, confirmButtonText: 'บันทึกการแก้ไข', cancelButtonText: 'ยกเลิก',
       preConfirm: function () {
-        var d = Number($('adjD').value), n = $('adjN').value.trim();
-        if (!d) { Swal.showValidationMessage('ใส่จำนวนที่ปรับ'); return false; }
-        if (!n) { Swal.showValidationMessage('ใส่เหตุผล'); return false; }
+        var d = 0;
+        if (hasCur) {
+          var t = Number($('adjTarget').value);
+          if (isNaN(t) || t < 0) { Swal.showValidationMessage('ยอดคงเหลือใหม่ต้องตั้งแต่ 0 ขึ้นไป'); return false; }
+          d = Math.round((t - curBal) * 10000) / 10000;
+          if (!d) { Swal.showValidationMessage('ยอดคงเหลือใหม่เท่ากับยอดเดิม'); return false; }
+        } else {
+          d = Number($('adjD').value);
+          if (!d) { Swal.showValidationMessage('ใส่จำนวนที่ปรับ'); return false; }
+        }
+        var n = $('adjN').value.trim();
+        if (!n) { Swal.showValidationMessage('กรุณาระบุเหตุผลการแก้ไข'); return false; }
         return { delta: d, note: n };
       }
     });
@@ -284,7 +303,7 @@
     if (!r) return;
     if (!r.success) return fail(r.error);
     S.board = null;
-    await toast('ปรับยอดแล้ว');
+    await toast('แก้ไขยอดล็อตเรียบร้อยแล้ว');
     await loadBoard(true);
     STK.detail(itemId);
   };
@@ -350,8 +369,13 @@
     return Math.max(0, Math.round(((Number(o.qty) || 0) - rec) * 10000) / 10000);
   }
 
+  async function loadRecvHist() {
+    try { S.recvHist = (await gasCall('stockGetReceiveHistory', [])) || []; }
+    catch (e) { S.recvHist = []; }
+  }
+
   async function renderRecv(prefill) {
-    await Promise.all([loadComps(), loadOrders(true)]);
+    await Promise.all([loadComps(), loadOrders(true), loadRecvHist()]);
     var pre = typeof prefill === 'object' && prefill ? prefill : { item: prefill };
     S.r.itemId = pre.item || ''; S.r.orderRow = pre.order || 0;
     recvMode = 'single';
@@ -484,6 +508,34 @@
             '</table>' +
           '</div>' +
         '</div>' +
+
+        // ---------- ส่วนที่ 4: ประวัติการรับวัสดุเข้าคลังล่าสุด (ปุ่มแก้ไขจำนวนกรณีรับผิด) ----------
+        '<div id="recvPart4" class="bg-white border border-amber-200 rounded-xl p-4 shadow-sm">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 mb-3">' +
+            '<div>' +
+              '<h3 class="text-base font-semibold text-amber-900"><i class="fa-solid fa-clock-rotate-left text-amber-600 mr-2"></i>ส่วนที่ 4 · ประวัติการรับวัสดุเข้าคลังล่าสุด (แก้ไขจำนวนกรณีรับวัสดุผิด)</h3>' +
+              '<p class="text-xs text-gray-500">หากคีย์จำนวนรับ ราคา เลขล็อต หรือวันหมดอายุผิดหลังจากยืนยันเข้าคลังแล้ว สามารถกด "แก้ไขจำนวน" หรือ "ยกเลิกรับเข้า" ที่นี่ได้ทันที</p>' +
+            '</div>' +
+            '<button type="button" onclick="STK.refreshRecvHist()" class="' + BTN + 'bg-gray-100 hover:bg-gray-200 text-xs"><i class="fa-solid fa-rotate mr-1"></i>รีเฟรชประวัติ</button>' +
+          '</div>' +
+          '<div class="overflow-x-auto border rounded-lg">' +
+            '<table class="w-full text-sm border-collapse">' +
+              '<thead class="bg-amber-50/70 text-xs text-amber-900">' +
+                '<tr>' +
+                  '<th class="p-2 border-b text-left">เวลา</th>' +
+                  '<th class="p-2 border-b text-left">รายการวัสดุ &amp; ล็อต</th>' +
+                  '<th class="p-2 border-b text-left">บริษัท / อ้างอิง</th>' +
+                  '<th class="p-2 border-b text-left">ขนาดบรรจุ</th>' +
+                  '<th class="p-2 border-b text-right">จำนวนที่รับ</th>' +
+                  '<th class="p-2 border-b text-right">คงเหลือล็อต</th>' +
+                  '<th class="p-2 border-b text-right">ราคา/หน่วย</th>' +
+                  '<th class="p-2 border-b text-right">จัดการ</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody id="rHistBody"></tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
       '</div>'
     );
     STK.drawRecvPending();
@@ -495,6 +547,7 @@
       STK.drawRecvLots();
     }
     STK.drawEImport();
+    STK.drawRecvHist();
   }
 
   STK.bumpInstockId = function (v) { return nextInstockId(v); };
@@ -779,7 +832,8 @@
         : '<span class="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px]">ตรวจรหัส CPN</span>';
       var ro = q.webReceived ? ' disabled' : '';
       var webBadge = q.webReceived
-        ? '<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px]">✓ รับเข้าคลังแล้ว (' + esc(q.lotId || '') + ')</span>'
+        ? '<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px]">✓ รับเข้าคลังแล้ว (' + esc(q.lotId || '') + ')</span>' +
+          ' <button type="button" onclick="STK.editReceive({txId:\'' + esc(q.txId || '') + '\',lotId:\'' + esc(q.lotId || '') + '\',qid:\'' + esc(q.qid) + '\'})" class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-[11px] font-medium"><i class="fa-solid fa-pen-to-square mr-0.5"></i>แก้ไขจำนวน</button>'
         : '<span class="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px]">รอยืนยันเข้าคลัง</span>';
       var xlsBadge = q.exportedId
         ? '<span class="inline-block px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px]">✓ ' + esc(q.exportedId) + '</span>'
@@ -877,6 +931,7 @@
           });
           if (!r || !r.success) { await fail((r && r.error) || ('รับเข้าคลัง "' + q.name + '" ไม่สำเร็จ')); break; }
           q.webReceived = true;
+          q.txId = r.txId || '';
           q.lotId = r.lotId || '';
           okCount++;
         }
@@ -887,9 +942,10 @@
       saveEiCache();
       if (okCount > 0) {
         S.board = null; S.orders = null;
-        await Promise.all([loadBoard(true), loadOrders(true)]);
+        await Promise.all([loadBoard(true), loadOrders(true), loadRecvHist()]);
         STK.drawRecvPending();
         STK.drawEImport();
+        STK.drawRecvHist();
       }
       if (okCount < toReceive.length) return;
       if (!andExport) await toast('ยืนยันรับเข้าคลังสำเร็จ ' + okCount + ' ล็อตแล้ว');
@@ -942,6 +998,150 @@
     if ($('eiInstockId')) $('eiInstockId').value = nextId;
     STK.drawEImport();
     await toast('ดาวน์โหลดไฟล์ ' + fname + ' (' + lines.length + ' รายการ · 5 ชีต) แล้ว');
+  };
+
+  STK.refreshRecvHist = async function () {
+    await loadRecvHist();
+    STK.drawRecvHist();
+  };
+
+  STK.drawRecvHist = function () {
+    var tb = $('rHistBody');
+    if (!tb) return;
+    var rows = S.recvHist || [];
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="p-5 text-center text-gray-400">ยังไม่มีประวัติการรับวัสดุเข้าคลังล่าสุด</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(function (h) {
+      var refTxt = h.orderRow ? ('ใบสั่งแถว ' + h.orderRow) : esc(h.type);
+      var act = h.cancelled
+        ? '<span class="text-xs text-gray-400">ยกเลิกแล้ว</span>'
+        : '<div class="inline-flex items-center gap-1.5 whitespace-nowrap">' +
+            '<button type="button" onclick="STK.editReceive({txId:\'' + esc(h.txId) + '\',lotId:\'' + esc(h.lotId) + '\'})" class="px-2 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-xs font-medium"><i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไขจำนวน</button>' +
+            '<button type="button" onclick="STK.cancelReceive(\'' + esc(h.txId) + '\',\'' + esc(h.name) + '\',' + Number(h.qty || 0) + ')" class="text-xs text-red-600 hover:underline">ยกเลิก</button>' +
+          '</div>';
+      return '<tr class="border-t ' + (h.cancelled ? 'text-gray-400 line-through bg-gray-50/50' : 'hover:bg-amber-50/20') + '">' +
+        '<td class="p-2 text-xs whitespace-nowrap">' + esc(h.time) + '</td>' +
+        '<td class="p-2">' +
+          '<div class="font-medium text-gray-900">' + esc(h.name) + '</div>' +
+          '<div class="text-[11px] text-gray-500 font-mono">LotID: ' + esc(h.lotId) + (h.lotNo ? ' · เลขล็อต: ' + esc(h.lotNo) : '') + (h.expiry ? ' · exp ' + esc(fd(h.expiry)) : '') + '</div>' +
+          (h.note ? '<div class="text-[11px] text-amber-700 mt-0.5">' + esc(h.note) + '</div>' : '') +
+        '</td>' +
+        '<td class="p-2 text-xs"><div>' + esc(h.company || '-') + '</div><div class="text-[11px] text-blue-600">' + refTxt + '</div></td>' +
+        '<td class="p-2 text-xs font-mono">' + esc(h.pack || '-') + '</td>' +
+        '<td class="p-2 text-right font-semibold whitespace-nowrap">' + nf(h.qty) + ' ' + esc(h.unit || '') + '</td>' +
+        '<td class="p-2 text-right text-xs whitespace-nowrap">' + nf(h.lotBal) + '</td>' +
+        '<td class="p-2 text-right text-xs whitespace-nowrap">' + (h.price > 0 ? nf(h.price) : '-') + '</td>' +
+        '<td class="p-2 text-right">' + act + '</td>' +
+      '</tr>';
+    }).join('');
+  };
+
+  STK.cancelReceive = async function (txId, name, curQty) {
+    var c = await Swal.fire({
+      title: 'ยกเลิกรายการรับเข้านี้?',
+      html: '<div class="text-sm text-left">ต้องการยกเลิกรับเข้า <b>' + esc(name) + '</b> จำนวน <b>' + nf(curQty) + '</b> ใช่หรือไม่?<br><span class="text-xs text-gray-500">(ยอดในล็อตจะถูกหักออก และหากผูกใบสั่งซื้อ ยอดจะกลับไปแสดงในส่วนที่ 1 รอรับเข้าคลังใหม่)</span></div>' +
+            '<input id="canRecvNote" class="' + INPUT + ' mt-3" placeholder="ระบุเหตุผล เช่น รับผิดรายการ / คีย์ซ้ำ">',
+      icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'ยืนยันยกเลิกรับเข้า', cancelButtonText: 'กลับ'
+    });
+    if (!c.isConfirmed) return;
+    var note = ($('canRecvNote') && $('canRecvNote').value.trim()) || 'ยกเลิกรับเข้า';
+    var r = await call('stockUpdateReceive', { txId: txId, qty: 0, note: note });
+    if (!r) return;
+    if (!r.success) return fail(r.error);
+    (S.ei.queue || []).forEach(function (q) {
+      if ((txId && q.txId === txId) || (r.lotId && q.lotId === r.lotId && q.webReceived)) {
+        q.webReceived = false; q.txId = '';
+      }
+    });
+    saveEiCache();
+    S.board = null; S.orders = null;
+    await Promise.all([loadBoard(true), loadOrders(true), loadRecvHist()]);
+    STK.drawRecvPending();
+    STK.drawEImport();
+    STK.drawRecvHist();
+    await toast('ยกเลิกรายการรับเข้าเรียบร้อยแล้ว');
+  };
+
+  STK.editReceive = async function (ref) {
+    ref = ref || {};
+    var h = (S.recvHist || []).filter(function (x) {
+      return (ref.txId && x.txId === ref.txId) || (!ref.txId && ref.lotId && x.lotId === ref.lotId && !x.cancelled);
+    })[0];
+    var q = ref.qid ? (S.ei.queue || []).filter(function (x) { return x.qid === ref.qid; })[0] : null;
+    var cur = h || q;
+    if (!cur) return fail('ไม่พบข้อมูลรายการรับเข้าที่ต้องการแก้ไข (กรุณากดรีเฟรชประวัติ)');
+
+    var res = await Swal.fire({
+      title: 'แก้ไขการรับวัสดุเข้าคลัง',
+      width: 560,
+      html: '<div class="text-left space-y-3 text-sm">' +
+        '<div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">' +
+          '<div class="font-semibold">' + esc(cur.name) + '</div>' +
+          '<div class="text-xs text-amber-700 font-mono">LotID: ' + esc(cur.lotId || ref.lotId || '-') + (h && h.txId ? ' · Tx: ' + esc(h.txId) : '') + ' · รับเดิม: <b>' + nf(cur.qty) + ' ' + esc(cur.unit || '') + '</b></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+          '<div><label class="block text-xs font-semibold text-gray-700 mb-1">จำนวนที่รับจริง (ใส่ 0 = ยกเลิกรับเข้า)</label>' +
+            '<input id="erQty" type="number" min="0" step="any" value="' + esc(cur.qty) + '" class="' + INPUT + ' font-bold text-blue-700"></div>' +
+          '<div><label class="block text-xs font-semibold text-gray-700 mb-1">ราคาที่ซื้อ/หน่วย (บาท)</label>' +
+            '<input id="erPrice" type="number" min="0" step="any" value="' + esc(cur.price || 0) + '" class="' + INPUT + '"></div>' +
+          '<div><label class="block text-xs font-semibold text-gray-700 mb-1">เลขล็อต (LotNumber)</label>' +
+            '<input id="erLotNo" type="text" value="' + esc(cur.lotNo || '') + '" class="' + INPUT + ' font-mono"></div>' +
+          '<div><label class="block text-xs font-semibold text-gray-700 mb-1">วันหมดอายุ</label>' +
+            '<input id="erExp" type="date" value="' + esc(cur.expiry || '') + '" class="' + INPUT + '"></div>' +
+          '<div><label class="block text-xs font-semibold text-gray-700 mb-1">ขนาดบรรจุ (เช่น 1x1)</label>' +
+            '<input id="erPack" type="text" value="' + esc(cur.pack || '') + '" class="' + INPUT + ' font-mono"></div>' +
+          '<div><label class="block text-xs font-semibold text-gray-700 mb-1">หมายเหตุการแก้ไข</label>' +
+            '<input id="erNote" type="text" placeholder="เช่น แก้ไขคีย์จำนวนรับผิด" class="' + INPUT + '"></div>' +
+        '</div>' +
+      '</div>',
+      showCancelButton: true,
+      confirmButtonColor: '#d97706',
+      confirmButtonText: '<i class="fa-solid fa-floppy-disk mr-1"></i> บันทึกการแก้ไข',
+      cancelButtonText: 'ยกเลิก',
+      preConfirm: function () {
+        var nq = Number($('erQty').value);
+        if (isNaN(nq) || nq < 0) { Swal.showValidationMessage('กรุณาระบุจำนวนตั้งแต่ 0 ขึ้นไป'); return false; }
+        return {
+          txId: (h && h.txId) || ref.txId || '',
+          lotId: cur.lotId || ref.lotId || '',
+          qty: nq,
+          price: Number($('erPrice').value) || 0,
+          lotNo: $('erLotNo').value.trim(),
+          expiry: $('erExp').value,
+          pack: $('erPack').value.trim(),
+          note: $('erNote').value.trim() || 'แก้ไขข้อมูลรับเข้า'
+        };
+      }
+    });
+    if (!res.isConfirmed || !res.value) return;
+    var r = await call('stockUpdateReceive', res.value);
+    if (!r) return;
+    if (!r.success) return fail(r.error);
+
+    (S.ei.queue || []).forEach(function (item) {
+      var matched = (q && item.qid === q.qid) || (r.txId && item.txId === r.txId) || (!item.txId && r.lotId && item.lotId === r.lotId && item.webReceived);
+      if (!matched) return;
+      if (res.value.qty === 0) {
+        item.webReceived = false;
+        item.txId = '';
+      } else {
+        item.qty = res.value.qty;
+        item.price = res.value.price;
+        item.lotNo = res.value.lotNo;
+        item.expiry = res.value.expiry;
+        item.pack = res.value.pack;
+      }
+    });
+    saveEiCache();
+
+    S.board = null; S.orders = null;
+    await Promise.all([loadBoard(true), loadOrders(true), loadRecvHist()]);
+    STK.drawRecvPending();
+    STK.drawEImport();
+    STK.drawRecvHist();
+    await toast(res.value.qty === 0 ? 'ยกเลิกรายการรับเข้าแล้ว' : ('แก้ไขจำนวนรับเป็น ' + nf(res.value.qty) + ' เรียบร้อยแล้ว'));
   };
 
   // ---------- จ่ายออก ----------
@@ -1007,9 +1207,10 @@
     var histRows = (S.hist || []).map(function (h) {
       var actHtml = h.reversed
         ? '<span class="text-xs">ยกเลิกแล้ว</span>'
-        : '<div class="inline-flex items-center gap-2 whitespace-nowrap">' +
+        : '<div class="inline-flex items-center gap-1.5 whitespace-nowrap">' +
+            '<button type="button" onclick="STK.editDispenseBatch(\'' + esc(h.batch) + '\')" class="px-2 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-xs font-medium"><i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไขจำนวน</button>' +
             '<button type="button" onclick="STK.exportBatchXls(\'' + esc(h.batch) + '\')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-medium"><i class="fa-solid fa-file-excel mr-1"></i>โหลด .xls</button>' +
-            '<button type="button" onclick="STK.reverse(\'' + esc(h.batch) + '\')" class="text-xs text-red-600 underline">ยกเลิก (คืนยอด)</button>' +
+            '<button type="button" onclick="STK.reverse(\'' + esc(h.batch) + '\')" class="text-xs text-red-600 underline ml-1">ยกเลิก (คืนยอด)</button>' +
           '</div>';
       return '<tr class="border-t ' + (h.reversed ? 'text-gray-400 line-through' : '') + '"><td class="p-2 text-xs whitespace-nowrap">' + esc(h.time) + '</td><td class="p-2 text-xs whitespace-nowrap">' + esc(h.kind) + '</td><td class="p-2">' + esc(h.unitName) + '</td><td class="p-2 text-xs">' + h.lines.map(function (l) { return esc(l.name) + ' x' + nf(l.qty); }).join('<br>') + '</td>' +
         '<td class="p-2 text-right">' + actHtml + '</td></tr>';
@@ -1205,6 +1406,130 @@
     if (!r.success) return fail(r.error);
     S.board = null; S.openReq = undefined;
     await toast('คืนยอดแล้ว');
+    await loadBoard(true);
+    STK.go('disp');
+  };
+
+  STK.editDispenseBatch = async function (batch) {
+    var h = (S.hist || []).filter(function (x) { return x.batch === batch; })[0];
+    if (!h) return fail('ไม่พบข้อมูลชุดจ่าย ' + batch);
+
+    var unitCode = h.unitCode || '';
+    if (!unitCode && h.unitName) {
+      var uMatch = (S.units || []).filter(function (u) { return u.name === h.unitName; })[0];
+      if (uMatch) unitCode = uMatch.code;
+    }
+
+    var rowsHtml = (h.lines || []).map(function (l, idx) {
+      var it = S.byId[l.itemId];
+      var uLbl = (it && it.unit) || '';
+      var extraAvail = it ? Number(it.usable || 0) : 0;
+      return '<tr class="border-t eb-row" data-itemid="' + esc(l.itemId) + '">' +
+        '<td class="p-2 text-left">' +
+          '<div class="font-medium text-gray-800">' + esc(l.name) + '</div>' +
+          '<div class="text-[11px] text-gray-400 font-mono">' + esc(l.itemId) + (it && it.cpn ? ' · ' + esc(it.cpn) : '') + ' · คงคลังเพิ่มได้อีก ' + nf(extraAvail) + ' ' + esc(uLbl) + '</div>' +
+        '</td>' +
+        '<td class="p-2 text-center whitespace-nowrap text-gray-600">' + nf(l.qty) + ' ' + esc(uLbl) + '</td>' +
+        '<td class="p-2 text-center">' +
+          '<input type="number" min="0" step="any" value="' + esc(l.qty) + '" class="eb-qty border border-amber-300 rounded-lg px-2 py-1 w-24 text-center font-bold text-amber-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-200">' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    var choice = null;
+    var formVal = null;
+    var readForm = function () {
+      var newLines = [];
+      var bad = '';
+      document.querySelectorAll('.eb-row').forEach(function (tr) {
+        var id = tr.getAttribute('data-itemid');
+        var q = Number(tr.querySelector('.eb-qty').value);
+        if (isNaN(q) || q < 0) { bad = 'จำนวนต้องไม่ติดลบ'; return; }
+        if (q > 0) newLines.push({ itemId: id, qty: q });
+      });
+      var addRaw = ($('ebAddItem') && $('ebAddItem').value.trim()) || '';
+      var addQty = Number(($('ebAddQty') && $('ebAddQty').value) || 0);
+      if (addRaw || addQty > 0) {
+        var addIt = parseItem(addRaw);
+        if (!addIt) bad = 'กรุณาเลือกวัสดุที่ต้องการเพิ่มจากรายการให้ถูกต้อง';
+        else if (!(addQty > 0)) bad = 'กรุณาระบุจำนวนของวัสดุที่ต้องการเพิ่ม';
+        else newLines.push({ itemId: addIt.id, qty: addQty });
+      }
+      if (bad) { Swal.showValidationMessage(bad); return null; }
+      return { lines: newLines, note: ($('ebNote') && $('ebNote').value.trim()) || 'แก้ไขจำนวนจ่าย' };
+    };
+
+    var res = await Swal.fire({
+      title: 'แก้ไขจำนวนจ่ายของ — ' + esc(h.unitName),
+      width: 720,
+      html: '<div class="text-left space-y-3 text-sm">' +
+        '<div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">' +
+          '<b>' + esc(h.kind) + '</b> · ชุดเดิม <span class="font-mono">' + esc(h.batch) + '</span> — แก้ตัวเลขช่อง <b>"จ่ายใหม่"</b> (ใส่ <b>0</b> หากต้องการยกเลิกรายการนั้น) ระบบจะคืนยอดชุดเดิมและตัดล็อตใหม่ให้อัตโนมัติ' +
+        '</div>' +
+        '<div class="max-h-64 overflow-y-auto border rounded-lg">' +
+          '<table class="w-full text-xs border-collapse">' +
+            '<thead class="bg-gray-100 sticky top-0"><tr><th class="p-2 text-left">รายการวัสดุ</th><th class="p-2 text-center w-24">จ่ายเดิม</th><th class="p-2 text-center w-32">จ่ายใหม่ (แก้ได้)</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        '<div class="p-2.5 rounded-lg bg-gray-50 border text-xs">' +
+          '<div class="font-semibold text-gray-600 mb-1.5"><i class="fa-solid fa-plus mr-1"></i>เพิ่มรายการตกหล่นในชุดนี้ (ถ้ามี)</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+            '<input id="ebAddItem" list="stkItems" placeholder="พิมพ์ชื่อหรือรหัสวัสดุ..." class="sm:col-span-2 ' + INPUT + ' text-xs">' +
+            '<input id="ebAddQty" type="number" min="0" step="any" placeholder="จำนวน" class="' + INPUT + ' text-xs">' +
+          '</div>' +
+        '</div>' +
+        '<input id="ebNote" type="text" placeholder="เหตุผลการแก้ไข เช่น จ่ายเกิน / จ่ายไม่ครบตามใบเบิก" class="' + INPUT + ' text-xs">' +
+      '</div>',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonColor: '#059669',
+      denyButtonColor: '#d97706',
+      confirmButtonText: '<i class="fa-solid fa-file-excel mr-1"></i> บันทึกแก้ไข + โหลด .xls ใหม่',
+      denyButtonText: '<i class="fa-solid fa-floppy-disk mr-1"></i> บันทึกแก้ไขสต็อกอย่างเดียว',
+      cancelButtonText: 'ยกเลิก',
+      preConfirm: function () {
+        var v = readForm();
+        if (!v) return false;
+        choice = 'save_and_xls'; formVal = v; return true;
+      },
+      preDeny: function () {
+        var v = readForm();
+        if (!v) return false;
+        choice = 'save_only'; formVal = v; return true;
+      }
+    });
+
+    if ((!res.isConfirmed && !res.isDenied) || !formVal) return;
+
+    var payload = { batch: batch, lines: formVal.lines, note: formVal.note };
+    var r = await call('stockUpdateDispenseBatch', payload);
+    if (!r) return;
+    if (!r.success && r.needPartial) {
+      var short = (r.plan || []).filter(function (x) { return x.short > 0; }).map(function (x) { return esc(x.name) + ' ขาด ' + nf(x.short); }).join('<br>');
+      var c2 = await Swal.fire({ icon: 'warning', title: 'สต็อกไม่พอสำหรับยอดที่เพิ่ม', html: '<div class="text-left text-sm">' + short + '</div><p class="mt-2 text-sm">ต้องการตัดเท่าที่มีหรือไม่?</p>', showCancelButton: true, confirmButtonText: 'ตัดเท่าที่มี', cancelButtonText: 'ยกเลิก' });
+      if (!c2.isConfirmed) return;
+      payload.allowPartial = true;
+      r = await call('stockUpdateDispenseBatch', payload);
+      if (!r) return;
+    }
+    if (!r.success) return fail(r.error);
+
+    if (choice === 'save_and_xls' && !r.reversedAll && typeof XlsWriter !== 'undefined' && XlsWriter.downloadClientOrder) {
+      var actualLines = Array.isArray(r.plan) && r.plan.length
+        ? r.plan.map(function (p) {
+            var cutQty = (p.allocs || []).reduce(function (s, a) { return s + (Number(a.qty) || 0); }, 0);
+            return { itemId: p.itemId, name: p.name, qty: Math.round(cutQty * 10000) / 10000 };
+          })
+        : formVal.lines;
+      var built = buildDispXlsItems(actualLines, []);
+      if (built.items.length) {
+        XlsWriter.downloadClientOrder(built.items, r.unitCode || unitCode, normalizeHistDateForXls(h.time));
+      }
+    }
+
+    S.board = null; S.openReq = undefined;
+    await toast(r.reversedAll ? 'ยกเลิกชุดจ่ายและคืนยอดทั้งหมดแล้ว' : 'แก้ไขจำนวนจ่ายของเรียบร้อยแล้ว');
     await loadBoard(true);
     STK.go('disp');
   };
